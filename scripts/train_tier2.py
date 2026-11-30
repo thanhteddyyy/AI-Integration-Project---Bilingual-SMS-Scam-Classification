@@ -80,7 +80,8 @@ def _charcnn_fold(dev: pd.DataFrame, train_idx, val_idx, config: dict, fold: int
     from scam_baseline.models.charcnn import train_charcnn
     fold_train = dev.loc[train_idx].copy()
     inner = assign_family_splits(fold_train["label_level_1"], fold_train["group_id"],
-                                 {"train": 0.85, "validation": 0.15, "test": 0.0}, int(config["seed"]) + fold)
+                                 {"train": 0.85, "validation": 0.15, "test": 0.0}, int(config["seed"]) + fold,
+                                 mixed_families=str(config.get("split", {}).get("mixed_families", "error")))
     fold_train["split"] = inner.values
     fold_test = dev.loc[val_idx].assign(split="test")
     cfg = {**config, "paths": {**config["paths"],

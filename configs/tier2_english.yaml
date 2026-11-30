@@ -1,0 +1,74 @@
+# Tier 2 (English): scam_type of a scam message, 6 classes (plan 29/11, review 30/11,
+# docs/TONG_KET_TIEN_DO.md section 3.1b). Data: scripts/build_tier2_en_data.py -> data/processed_tier2_en/.
+# Run: scripts/train_tier2_en.py (Colab notebook: notebooks/colab_tier2_en.ipynb)
+seed: 42
+
+paths:
+  data_file: data/processed_tier2_en/tier2_en_data.csv
+  build_summary: data/processed_tier2_en/build_summary.json
+  reports_dir: reports/tier2_en
+  artifacts_dir: artifacts/tier2_en
+  # tier-1 model for the chain tier 1 -> tier 2 on SmishX (SmishX was never used to train tier 1)
+  tier1_model: artifacts/bilingual/svm/model.joblib
+
+data:
+  language: en
+  # must equal scam_baseline.data.scam_types.EN_TIER2_CLASSES
+  class_order:
+    - banking_finance
+    - gov_utility_services
+    - delivery_logistics
+    - prize_lottery
+    - social_impersonation
+    - other_scam
+
+# the IMC25 training pool is split again by template family: 15% validation for CharCNN early stopping
+# (and a single validation number for reference). The model is SELECTED by grouped CV on the whole pool.
+split:
+  train_fraction: 0.85
+  validation_fraction: 0.15
+  test_fraction: 0.0
+  # IMC25 labels are noisy: 118 of 8432 families mix classes -> stratify a family by its majority label
+  mixed_families: majority
+
+evaluation:
+  selection_metric: macro_f1   # every class counts the same
+  tie_breaker: accuracy
+
+# NB / SVM: same hyper-parameters as English tier 1 (configs/english.yaml), not tuned for tier 2.
+# CharCNN: ~10k training rows of short SMS -> max_length 256, early stopping on macro-F1 of the inner validation.
+models:
+  naive_bayes:
+    word_ngram_range: [1, 2]
+    min_df: 2
+    max_df: 0.995
+    max_features: 120000
+    sublinear_tf: true
+    alpha: 0.5
+    fit_prior: false
+  svm:
+    word_ngram_range: [1, 2]
+    char_ngram_range: [3, 5]
+    min_df: 2
+    max_df: 0.995
+    word_max_features: 120000
+    char_max_features: 180000
+    sublinear_tf: true
+    C: 1.0
+    class_weight: balanced
+  charcnn:
+    max_length: 256
+    max_vocab_size: 512
+    min_char_frequency: 1
+    embedding_dim: 64
+    channels: 128
+    kernels: [3, 4, 5, 7]
+    dropout: 0.35
+    batch_size: 64
+    epochs: 25
+    min_epochs: 3
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    patience: 4
+    class_weight: balanced
+    device: auto

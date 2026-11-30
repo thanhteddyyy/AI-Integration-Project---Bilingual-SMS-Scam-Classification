@@ -8,6 +8,8 @@ Models (paths relative to `artifacts_dir`, default <repo>/artifacts):
   tier 1   bilingual/svm/model.joblib     Linear SVM, ham / spam / scam, vi + en
   langid   langid/model.joblib            char n-gram NB, vi / en (scripts/train_langid.py)
   tier 2   tier2_vi/final/model.joblib    Linear SVM, 9 Vietnamese scam types (scripts/train_tier2.py)
+  tier 2   tier2_en/final/model.joblib    6 English scam types (scripts/train_tier2_en.py) – OPTIONAL: without it,
+                                          an English scam gets no scam_type (as before 30/11)
 
 Input preparation follows how each model's TRAINING data looked (checked 2026-11-27):
   * tier 1, Vietnamese: Tuan-style masking [NUMBER] [MONEY] ... by default (`mask_vi_tier1=True`). Every
@@ -16,7 +18,8 @@ Input preparation follows how each model's TRAINING data looked (checked 2026-11
     false alarms at 1.03% but spam recall drops 76% -> 57% (spam -> ham, the less harmful error). The tier-1
     numbers already reported (real crawled scams) were measured on masked text, so masking matches them.
   * tier 1, English: <URL> <PHONE> ... placeholders, like every English training source;
-  * tier 2: Tuan-style masking, like all tier-2 training rows (Tuan + crawl).
+  * tier 2: Tuan-style masking, like all tier-2 training rows (Tuan + crawl); English: <URL> <PHONE> ...
+    placeholders, like IMC25 / SmishX.
 
 SVM scores are decision values, NOT probabilities: the larger, the more likely; the margin between the two
 best classes says how clear-cut the decision is.
@@ -34,7 +37,7 @@ import numpy as np
 from .data.adapters import normalize_en_placeholders
 from .data.clean import clean_text
 from .data.masking import mask_vi
-from .data.scam_types import VI_TIER2_GROUPS
+from .data.scam_types import EN_TIER2_GROUPS, VI_TIER2_GROUPS
 
 # repo layout: <repo>/src/scam_baseline -> <repo>/artifacts; demo bundle: <bundle>/scam_baseline -> <bundle>/models
 _REPO_ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
@@ -44,6 +47,7 @@ MODEL_PATHS = {
     "langid": "langid/model.joblib",
     "tier2_vi": "tier2_vi/final/model.joblib",
 }
+OPTIONAL_MODEL_PATHS = {"tier2_en": "tier2_en/final/model.joblib"}
 
 LABEL_VI = {"legitimate": "Tin bình thường (ham)", "spam": "Tin rác / quảng cáo (spam)", "scam": "Tin lừa đảo (scam)"}
 SCAM_TYPE_VI = {
@@ -119,6 +123,8 @@ class ScamDetector:
         self.tier1 = joblib.load(base / MODEL_PATHS["tier1"])
         self.langid = joblib.load(base / MODEL_PATHS["langid"])
         self.tier2_vi = joblib.load(base / MODEL_PATHS["tier2_vi"])
+        en_path = base / OPTIONAL_MODEL_PATHS["tier2_en"]
+        self.tier2_en = joblib.load(en_path) if en_path.exists() else None
         self.top_words = top_words
         self.mask_vi_tier1 = mask_vi_tier1
 
@@ -153,11 +159,14 @@ class ScamDetector:
         )
 
         if label == "scam":
-            if language == "vi":
-                tier2_text = mask_vi(cleaned)
-                t2 = _scores(self.tier2_vi, tier2_text)
+            if language == "vi" or self.tier2_en is not None:
+                if language == "vi":
+                    tier2_model, tier2_text, groups = self.tier2_vi, mask_vi(cleaned), VI_TIER2_GROUPS
+                else:
+                    tier2_model, tier2_text, groups = self.tier2_en, tier1_text, EN_TIER2_GROUPS
+                t2 = _scores(tier2_model, tier2_text)
                 scam_type = max(t2, key=t2.get)
-                group = VI_TIER2_GROUPS.get(scam_type)
+                group = groups.get(scam_type)
                 result.update(
                     scam_type=scam_type,
                     scam_type_vi=SCAM_TYPE_VI.get(scam_type, scam_type),
@@ -166,11 +175,11 @@ class ScamDetector:
                     scam_type_scores=t2,
                     scam_type_margin=_margin(t2),
                     tier2_text=tier2_text,
-                    tier2_top_words=_word_contributions(self.tier2_vi, tier2_text, scam_type, self.top_words),
+                    tier2_top_words=_word_contributions(tier2_model, tier2_text, scam_type, self.top_words),
                     advice=ADVICE_VI.get(scam_type),
                 )
             else:
-                result["notes"].append("Tầng 2 (loại lừa đảo) hiện chỉ hỗ trợ tiếng Việt.")
+                result["notes"].append("Chưa có model tầng 2 tiếng Anh (artifacts/tier2_en/final/model.joblib).")
         if TRANSFER_REQUEST_RE.search(cleaned):
             result["warnings"].append(TRANSFER_WARNING)
         return result

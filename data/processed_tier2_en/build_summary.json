@@ -1,0 +1,75 @@
+{
+  "classes": [
+    "banking_finance",
+    "gov_utility_services",
+    "delivery_logistics",
+    "prize_lottery",
+    "social_impersonation",
+    "other_scam"
+  ],
+  "rows_by_split": {
+    "pool": 11950,
+    "noisy_test": 1773,
+    "external_test": 142,
+    "gold_test": 110
+  },
+  "class_by_split": {
+    "external_test": {
+      "banking_finance": 48,
+      "delivery_logistics": 43,
+      "other_scam": 31,
+      "prize_lottery": 12,
+      "gov_utility_services": 7,
+      "social_impersonation": 1
+    },
+    "gold_test": {
+      "prize_lottery": 24,
+      "gov_utility_services": 23,
+      "banking_finance": 21,
+      "delivery_logistics": 19,
+      "social_impersonation": 12,
+      "other_scam": 11
+    },
+    "noisy_test": {
+      "banking_finance": 815,
+      "gov_utility_services": 403,
+      "other_scam": 335,
+      "delivery_logistics": 150,
+      "prize_lottery": 57,
+      "social_impersonation": 13
+    },
+    "pool": {
+      "banking_finance": 5451,
+      "gov_utility_services": 2593,
+      "other_scam": 2247,
+      "delivery_logistics": 983,
+      "prize_lottery": 444,
+      "social_impersonation": 232
+    }
+  },
+  "families_by_split": {
+    "external_test": 103,
+    "gold_test": 110,
+    "noisy_test": 1379,
+    "pool": 8432
+  },
+  "rule_fixed_rows": {
+    "external_test": 0,
+    "gold_test": 0,
+    "noisy_test": 98,
+    "pool": 751
+  },
+  "imc25_review": {
+    "reviewed_rows": 150,
+    "still_scam": 110,
+    "not_scam_or_unusable": 40,
+    "imc_label_accuracy_on_scam": 0.9090909090909091,
+    "fixed_label_accuracy_on_scam": 0.9636363636363636,
+    "rule_fix_rows_on_gold": 8,
+    "rule_fix_correct_on_gold": 7
+  },
+  "smishx_review": {
+    "reviewed_rows": 163,
+    "still_scam": 142
+  }
+}

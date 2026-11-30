@@ -76,11 +76,20 @@ def load_tuan_scams(config: dict) -> pd.DataFrame:
 
 
 def assign_family_splits(
-    labels: pd.Series, families: pd.Series, fractions: dict[str, float], seed: int
+    labels: pd.Series, families: pd.Series, fractions: dict[str, float], seed: int,
+    mixed_families: str = "error",
 ) -> pd.Series:
     """Split whole families, per class, to the target row fractions; val and test each get at
-    least one family of every class that has >= 3 families. Deterministic for a given seed."""
+    least one family of every class that has >= 3 families. Deterministic for a given seed.
+
+    mixed_families: "error" (Vietnamese, labels are clean) or "majority" (English IMC25 labels are noisy: a family
+    is stratified by its most common label; row labels are not changed)."""
     rng = np.random.default_rng(seed)
+    if mixed_families == "majority":
+        majority = pd.Series(labels.values).groupby(families.values).agg(lambda v: v.value_counts().index[0])
+        labels = pd.Series(families.map(majority).values, index=labels.index)
+    elif mixed_families != "error":
+        raise ValueError(f"mixed_families must be 'error' or 'majority', not {mixed_families!r}")
     info = pd.DataFrame({"label": labels.values, "family": families.values}).groupby("family").agg(
         label=("label", "first"), size=("label", "size")
     )
@@ -231,18 +240,22 @@ def mask_payee_bank(text: str) -> str:
 # ---------------------------------------------------------------------------
 # evaluation helpers
 # ---------------------------------------------------------------------------
-def group_labels(values) -> list[str]:
-    return [VI_TIER2_GROUPS.get(v, v) for v in values]
+def group_labels(values, groups_map: dict[str, str] | None = None) -> list[str]:
+    groups_map = VI_TIER2_GROUPS if groups_map is None else groups_map
+    return [groups_map.get(v, v) for v in values]
 
 
-def tier2_metrics(truth: list[str], prediction: list[str], class_order: list[str]) -> dict:
-    """Class-level metrics, recall CI per class and the coarse (definition group) level."""
+def tier2_metrics(truth: list[str], prediction: list[str], class_order: list[str],
+                  groups_map: dict[str, str] | None = None) -> dict:
+    """Class-level metrics, recall CI per class and the coarse (definition group) level.
+    groups_map: class -> definition group (default: Vietnamese classes; English uses EN_TIER2_GROUPS)."""
+    groups_map = VI_TIER2_GROUPS if groups_map is None else groups_map
     fine = compute_metrics(truth, prediction, class_order)
     for label, row in fine["per_class"].items():
         hits = sum(t == label and p == label for t, p in zip(truth, prediction))
         row["recall_ci95"] = wilson_interval(hits, row["support"])
-    groups = sorted(set(VI_TIER2_GROUPS.values()))
-    coarse = compute_metrics(group_labels(truth), group_labels(prediction), groups)
+    groups = sorted(set(groups_map.values()))
+    coarse = compute_metrics(group_labels(truth, groups_map), group_labels(prediction, groups_map), groups)
     keep = ("accuracy", "macro_f1", "weighted_f1", "per_class", "confusion_matrix")
     return {
         "rows": len(truth),
