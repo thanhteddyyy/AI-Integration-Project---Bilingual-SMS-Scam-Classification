@@ -128,7 +128,7 @@ Model trên máy: `artifacts/<thiết lập>/{svm,naive_bayes}/model.joblib`, `a
 | 3 | **Đánh giá cả chuỗi** tầng 1 → tầng 2 | Agent (code sẵn) + người dùng crawl đợt 3 | 🟡 28/11: đợt 3 duyệt sơ bộ (AI) còn 9 tin (`data/review/vi_crawl_run3_reviewed.csv`, chờ người dùng xác nhận); tầng 2 đúng 6/9, cả chuỗi 5/9 ([`PHAN_TICH_LOI.md`](PHAN_TICH_LOI.md) mục 7) |
 | 4 | **Demo Gradio** + thư mục `demo/` tự chạy được | **Thành viên khác**; agent viết `predict_pipeline` | 🟡 27/11: `predict_pipeline` + `demo_bundle.zip` xong (`demo/README.md`); còn giao diện Gradio |
 | 5 | **Phân tích lỗi** | Agent | ✅ 28/11: [`PHAN_TICH_LOI.md`](PHAN_TICH_LOI.md), `scripts/error_analysis.py`. Chờ người dùng quyết sửa quy tắc 1 (mục 6.2) |
-| 6 | **Tầng 2 tiếng Anh** (phương án B) | Người dùng rà ~200–300 tin IMC25, agent train | ⬜ Nhãn loại IMC25 chưa rà, có lỗi thấy rõ |
+| 6 | **Tầng 2 tiếng Anh** (phương án B) | Người dùng rà ~313 tin, agent train | 📌 **Việc cần làm 30/11** – kế hoạch ở mục 3.1b |
 | 7 | Meta-features cho SVM | Agent | ⬜ Tùy chọn, nếu còn thời gian |
 | 8 | **Báo cáo + slide** | **Thành viên khác** | ⬜ Viết được chương dữ liệu, tầng 1, phần lớn tầng 2 |
 
@@ -153,6 +153,34 @@ Model trên máy: `artifacts/<thiết lập>/{svm,naive_bayes}/model.joblib`, `a
 - **Model:** NB, SVM, CharCNN (CharCNN chạy CPU được vì dữ liệu nhỏ).
 - **Chọn:** macro-F1 cao nhất trên validation. Dự đoán: SVM hoặc NB thắng, CharCNN thua vì ít dữ liệu.
 - **Thiết kế mở rộng:** mỗi ngôn ngữ một model tầng 2 với danh sách lớp riêng → thêm tiếng Anh không phải sửa phần tiếng Việt.
+
+### 3.1b Tầng 2 tiếng Anh – việc cần làm 30/11
+
+Chốt 29/11. **Vấn đề chính: thiếu nhãn đáng tin**, không phải thiếu nhãn. IMC25 có ~7.900 tin scam đã có `scam_type` nhưng nhãn chưa rà
+(có lỗi thấy rõ); SmishX / sms_phishing không có `scam_type` → không có tin thật có nhãn loại để đánh giá.
+
+Dữ liệu hiện có (tin scam tiếng Anh, không tính augment): banking_finance 3.632 · other_scam 1.973 · government_services 780 ·
+telecom_account 737 · delivery_logistics 678 · social_impersonation 152 · prize_lottery 85 · job_task_scam 1 · investment / loan_debt 0
+(tất cả từ IMC25); SmishX 163 và sms_phishing 205 tin scam chưa có loại.
+
+**Thiết kế (bản gọn):**
+- **6 lớp:** banking_finance, gov_utility_services (gộp government + telecom như tiếng Việt), delivery_logistics, prize_lottery,
+  social_impersonation, other_scam. Bỏ job / investment / loan vì IMC25 không có dữ liệu – ghi rõ trong báo cáo.
+- **Train thẳng trên nhãn IMC25** (không rà toàn bộ), chỉ sửa lỗi có quy luật bằng luật trong code; báo cáo là nhãn có nhiễu.
+- **Chọn model** giống tầng 2 tiếng Việt: CV macro-F1 (5 lượt, chia theo khuôn), so NB / SVM / CharCNN.
+
+**Việc 30/11:**
+
+| # | Việc | Ai |
+|---|---|---|
+| 1 | Chọn mẫu + xuất file rà: ~150 tin IMC25 (từ phần test, chia đều theo lớp) + toàn bộ 163 tin scam SmishX, kèm nhãn gợi ý | Agent ✅ 30/11: `data/review/en_tier2_review_v1.csv` (313 dòng), `scripts/export_en_tier2_review.py`, hướng dẫn [`HUONG_DAN_RA_TANG2_EN.md`](HUONG_DAN_RA_TANG2_EN.md) |
+| 2 | Rà / xác nhận `scam_type` cho ~313 tin (~2–3 giờ). 150 tin IMC25 = **test vàng** + đo tỉ lệ nhãn IMC25 sai; 163 tin SmishX = **external tin thật** | Người dùng ✅ 30/11: còn 110 tin vàng + 142 tin SmishX; 40/150 tin IMC25 (27%) không phải scam/không dùng được, nhãn loại IMC25 đúng 90,9% |
+| 3 | Config + train tầng 2 tiếng Anh, chấm trên test vàng và SmishX | Agent viết code ✅ 30/11, **người dùng chạy Colab**: `scripts/build_tier2_en_data.py` → `data/processed_tier2_en/`, `configs/tier2_english.yaml`, `scripts/train_tier2_en.py`, `scripts/prepare_colab_tier2_en.py` → `notebooks/colab_tier2_en.ipynb` + `tier2-en-colab.zip`. Luật sửa nhãn chỉ áp `other_scam` → gov/prize (751 tin train) |
+| 4 | Cắm model tiếng Anh vào `predict_pipeline`, viết báo cáo kết quả | Agent: đã cắm ✅ 30/11 (tùy chọn, nạp `artifacts/tier2_en/final/model.joblib` nếu có; `package_demo.py` gói kèm). Chờ kết quả Colab để viết báo cáo |
+| – | (Tùy chọn) kiểm tra 205 tin sms_phishing có đủ "thật" để thêm vào external không | Agent |
+
+**Giới hạn còn lại cần nêu:** dữ liệu có loại chỉ từ một nguồn (IMC25) → có thể kém trên nguồn khác; danh sách lớp tiếng Anh khác
+tiếng Việt do nguồn dữ liệu quyết định.
 
 ### 3.2 Cần người dùng xác nhận
 > **Cập nhật 27/11:** đã chốt **9 lớp** bám theo định nghĩa (tách `loan_debt`, gộp `telecom_account` vào `government_services` rồi đổi tên thành `gov_utility_services`,

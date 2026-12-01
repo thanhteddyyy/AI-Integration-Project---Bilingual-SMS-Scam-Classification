@@ -27,3 +27,17 @@ data/_before_*/
 # demo bundle for the teammate (contains models, built by scripts/package_demo.py)
 demo_bundle/
 demo_bundle.zip
+
+# tài li?u tham kh?o cá nhân / file t?m / PDF sinh ra khi biên d?ch
+[[]studocu.com[]]*.pdf
+[[]261[]]*.md
+temp_*.tsv
+report/main.pdf
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.lof
+report/*.lot
+report/*.fls
+report/*.fdb_latexmk

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from scam_baseline.predict import MODEL_PATHS  # noqa: E402
+from scam_baseline.predict import MODEL_PATHS, OPTIONAL_MODEL_PATHS  # noqa: E402
 
 OUT = ROOT / "demo_bundle"
 
@@ -29,6 +29,14 @@ def main() -> None:
         dst = OUT / "models" / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
+    for rel in OPTIONAL_MODEL_PATHS.values():  # English tier 2: packaged once trained (Colab results copied back)
+        src = ROOT / "artifacts" / rel
+        if src.exists():
+            dst = OUT / "models" / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        else:
+            print(f"note: optional model {src} not found – English scams will get no scam_type in the demo")
     shutil.copytree(ROOT / "src" / "scam_baseline", OUT / "scam_baseline",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(ROOT / "demo" / "README.md", OUT / "README.md")
@@ -66,7 +74,14 @@ def write_model_info() -> None:
         lines.append(f"| Tầng 2 – Linear SVM tiếng Việt (9 loại scam) | `models/tier2_vi/final/model.joblib` | CV macro-F1 5 lượt | "
                      f"CV macro-F1 {100 * t2['cv_macro_f1_mean']:.1f} ± {100 * t2['cv_macro_f1_std']:.1f}; "
                      f"train trên {t2['training_rows']} tin |")
-    lines += ["", "Chi tiết: `docs/NHAT_KY_TANG2.md`, `reports/tier2_vi/summary.md`, `reports/langid/summary.md` trong repo."]
+    t2en = _load(ROOT / "artifacts" / "tier2_en" / "final" / "training_metadata.json")
+    if t2en:
+        cv = t2en.get("cv_macro_f1_mean")
+        lines.append(f"| Tầng 2 – {t2en['model']} tiếng Anh (6 loại scam) | `models/tier2_en/final/model.joblib` | CV macro-F1 5 lượt | "
+                     + (f"CV macro-F1 {100 * cv:.1f}; " if cv is not None else "")
+                     + f"gold test macro-F1 {100 * t2en['gold_macro_f1']:.1f}; SmishX {100 * t2en['smishx_macro_f1']:.1f}; "
+                     f"train trên {t2en['training_rows']} tin |")
+    lines += ["", "Chi tiết: `docs/NHAT_KY_TANG2.md`, `reports/tier2_vi/summary.md`, `reports/tier2_en/summary.md`, `reports/langid/summary.md` trong repo."]
     (OUT / "MODEL_INFO.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

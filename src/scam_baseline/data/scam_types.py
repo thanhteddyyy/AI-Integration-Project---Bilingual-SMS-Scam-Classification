@@ -31,3 +31,29 @@ VI_SCAM_TYPE_MERGE: dict[str, str] = {
 
 def merge_vi_scam_type(value: str) -> str:
     return VI_SCAM_TYPE_MERGE.get(value, value)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# English tier 2 (decision 2026-11-29, docs/TONG_KET_TIEN_DO.md section 3.1b): 6 classes. Labels come from IMC25
+# only, which has (almost) no job / investment / loan scams, so those stay inside other_scam.
+# ---------------------------------------------------------------------------------------------------------------
+EN_TIER2_GROUPS: dict[str, str] = {
+    "banking_finance": "3.1_brand_authority_spoofing",
+    "gov_utility_services": "3.1_brand_authority_spoofing",
+    "delivery_logistics": "3.1_brand_authority_spoofing",
+    "prize_lottery": "3.3_prize_lottery",
+    "social_impersonation": "extension_person_impersonation",
+    "other_scam": "extension_other",
+}
+EN_TIER2_CLASSES: list[str] = list(EN_TIER2_GROUPS)
+
+# scam_type written by the IMC25 adapter -> English tier-2 class
+EN_SCAM_TYPE_MERGE: dict[str, str] = {
+    "government_services": "gov_utility_services",
+    "telecom_account": "gov_utility_services",
+    "job_task_scam": "other_scam",  # 3 IMC25 rows, too few for a class
+}
+
+
+def merge_en_scam_type(value: str) -> str:
+    return EN_SCAM_TYPE_MERGE.get(value, value)
