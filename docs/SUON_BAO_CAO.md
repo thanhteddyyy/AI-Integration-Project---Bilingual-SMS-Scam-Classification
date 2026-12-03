@@ -1,5 +1,16 @@
 # Sườn báo cáo – Phát hiện tin nhắn lừa đảo song ngữ Việt–Anh
 
+> **Cập nhật 03/12. Đọc phần này trước.** Sườn gốc soạn ngày 28/11, chia 7 chương. File LaTeX hiện có **5 chương**:
+> chương 3 và 4 của sườn nằm trong `GiaiPhapHienThuc.tex`; chương 5 nằm trong `KetQuaDanhGia.tex`; chương 6 (demo) là mục 3.4; chương 7 là `TongKet.tex`.
+>
+> Chỗ nào khác nhau thì dùng `TONG_QUAN_DU_AN.md` mục 5. Khi viết, nhớ:
+> - Có **tầng 2 tiếng Anh** (6 loại), bổ sung sau sườn gốc.
+> - F2 tầng 1 phải **tách tiếng**: gộp 91,9; Anh 93,0; Việt 69,9.
+> - Nhãn tiếng Anh chỉ rà một phần. AI có hỗ trợ rà nhãn. Không viết "toàn bộ dữ liệu được gán tay".
+> - SVM đứng đầu **theo tiêu chí chọn**, không phải ở mọi phép đo.
+> - Một phần dữ liệu Việt chưa che thông tin cá nhân.
+> - Hình và bảng: xem cuối file.
+
 Soạn 28/11/2026. Dựa trên: yêu cầu môn học (`[261] Plan-Student-Huy.docx.md`), báo cáo tham khảo cùng môn
 (`THAM KHẢO/[studocu.com] … DATH 2352301, 2352286, 2313053.pdf` – 5 chương: Giới thiệu → Cơ sở lý thuyết → Giải pháp và hiện thực →
 Kết quả và đánh giá → Tổng kết) và toàn bộ tài liệu trong `docs/`.
@@ -390,21 +401,104 @@ Dùng bảng tóm tắt 9 phát hiện ở đầu `docs/PHAN_TICH_LOI.md`. Các 
 
 ---
 
-## Danh sách hình và bảng cần chuẩn bị
+## Danh sách hình và bảng cần chuẩn bị (cập nhật 03/12)
 
-| Loại | Nội dung | Nguồn |
+### Có ba loại hình
+
+| Loại | Cách làm |
+|---|---|
+| **Biểu đồ** | Vẽ từ số liệu có sẵn, không train lại |
+| **Sơ đồ** | Vẽ bằng draw.io |
+| **Ảnh chụp** | Chụp giao diện demo |
+
+Lưu mọi hình vào `report/Images/`. Số chương dưới đây theo file LaTeX trong `report/Contents/`.
+
+### Hình bắt buộc
+
+| Tên file | Chương | Vẽ gì | Lấy số ở đâu | Người đọc cần hiểu |
+|---|---|---|---|---|
+| `quy_trinh_du_lieu.png` | 3.1 | Sơ đồ: 6 nguồn → sửa nhãn → chia theo khuôn → train, validation, test | `NHAT_KY_THAY_DOI_DU_LIEU.md` | Dữ liệu được xử lý từng bước |
+| `phan_bo_du_lieu.png` | 3.1 | Cột: số tin theo nhãn và nguồn | `data/processed_bilingual/modeling_data.csv` | Các nhãn lệch nhau |
+| `truoc_sau_du_lieu.png` | 3.1 | Cột, 2 cặp: trùng khuôn 80% → 0; báo nhầm 24% → 0,1% | `NHAT_KY_THAY_DOI_DU_LIEU.md` mục 1 | Việc sửa dữ liệu có tác dụng |
+| `so_do_hai_tang.png` | 3.2 | Sơ đồ: làm sạch → ngôn ngữ → tầng 1 → tầng 2 Việt hoặc Anh | `TONG_QUAN_DU_AN.md` mục 2 | Tin đi qua những bước nào |
+| `svm_cong_diem.png` | 3.3 | Thanh cộng trừ: từ +0,49; ký tự +0,99; khởi đầu −0,79; tổng +0,69 | Hộp số liệu bên dưới | SVM quyết định thế nào |
+| `giao_dien_demo.png` | 3.4 | Ảnh chụp giao diện | Thành viên làm UI | Sản phẩm trông ra sao |
+| `so_sanh_mo_hinh.png` | 4.3–4.5 | Ba biểu đồ riêng: tầng 1, tầng 2 Việt, tầng 2 Anh; mỗi biểu đồ 3 mô hình | `reports/tier1`, `tier2_vi`, `tier2_en` | SVM đứng đầu theo tiêu chí chọn |
+| `nham_lan_tang1_vi.png`, `nham_lan_tang1_en.png` | 4.3 | Hai bảng nhầm lẫn SVM, tách Việt và Anh | `artifacts/bilingual/svm/predictions_test.csv` | Tiếng Việt yếu hơn |
+| `nham_lan_tang2_vi.png` | 4.4 | Bảng nhầm lẫn 9 loại | Có sẵn: `artifacts/tier2_vi/svm/confusion_matrix_test.png` | Nhầm loại nào với loại nào |
+| `nham_lan_tang2_en.png` | 4.5 | Bảng nhầm lẫn 6 loại, 110 tin rà tay | Có sẵn: `artifacts/tier2_en/svm/confusion_matrix_test.png` | Như trên |
+| `ra_200_tin.png` | 4.7 | Cột, 2 cặp: F2 95,1 → 87,2; báo nhầm 6,9% → 41,3% | `reports/tier1/en_test200_review.csv` | Điểm tiếng Anh cũ lạc quan |
+| `bat_theo_loai_tin.png` | 4.7 | Thanh ngang: link 54/63; gọi điện hoặc Zalo 22/31; chuyển khoản 16/24; giọng người quen 0/20 | `reports/error_analysis/` | Máy yếu với tin nào |
+
+**Số cho `svm_cong_diem.png`** (tin Vietcombank giả, tầng 1):
+
+| Lớp | Từ | Ký tự | Khởi đầu | Tổng |
+|---|---|---|---|---|
+| Lừa đảo | +0,49 | +0,99 | −0,79 | **+0,69** |
+| Thường | −0,24 | −0,75 | +0,53 | **−0,46** |
+| Rác | −0,38 | −0,41 | −0,79 | **−1,58** |
+
+### Phải ghi dưới hình
+
+| Hình | Ghi chú bắt buộc |
+|---|---|
+| `truoc_sau_du_lieu` | 24% → 0,1% là SVM bản tiếng Việt trên `vie_sms`. Bản song ngữ là 1,0% |
+| `so_sanh_mo_hinh` | Tầng 1 là F2 trên validation; tầng 2 là macro-F1 qua 5 lượt. Không so hai loại điểm. Tầng 2 cần vạch ± |
+| `nham_lan_tang2_vi` | Giả người quen chỉ có 3 tin, cùng một khuôn |
+| `ra_200_tin` | SVM, 189 tin dùng được. AI đề xuất nhãn, một thành viên xem lại và đồng ý. 41,3% không phải báo nhầm ngoài đời |
+| `bat_theo_loai_tin` | Ba nhóm đầu là tin giọng tổ chức. Giọng người quen là nhóm riêng: 10 tin Tuấn và 10 tin crawl |
+
+### Hình nên có, nếu còn chỗ
+
+| Hình | Chương | Nguồn |
 |---|---|---|
-| Hình | Sơ đồ pipeline hệ thống | `README.md` mục 1 (vẽ lại bằng draw.io) |
-| Hình | Quy trình xây dựng dữ liệu (nguồn → gán nhãn → gộp trùng → chia khuôn → cân bằng) | Chương 3 |
-| Hình | Ví dụ tin cùng khuôn; ảnh chụp tin nhắn crawl (đã che) | `data/review/`, `results_v3/` (ảnh gốc) |
-| Hình | Kiến trúc CharCNN | `configs/*.yaml`, `src/scam_baseline/models/charcnn.py` |
-| Hình | Đường học CharCNN | Notebook Colab bước 6 |
-| Hình | Ma trận nhầm lẫn tầng 1 (SVM song ngữ) và tầng 2 (SVM 9 lớp) | `artifacts/bilingual/svm/`, `artifacts/tier2_vi/svm/` |
-| Hình | Ảnh giao diện demo | Sau khi làm xong Gradio |
-| Bảng | Nguồn dữ liệu và vai trò; quy mô dữ liệu; phân bố 9 lớp | `README.md` mục 4, `reports/tier2_vi/summary.md` |
-| Bảng | Kết quả tầng 1 (3 × 3), tầng 2, tin thật, chuỗi | `reports/tier1/`, `reports/tier2_vi/`, `reports/vi_crawl_*` |
-| Bảng | Phép thử phản thực tế, margin – độ chính xác, tóm tắt phân tích lỗi | `docs/PHAN_TICH_LOI.md` |
-| Bảng | Công trình liên quan | Mục 2.10 |
+| Cây quyết định thường / rác / lừa đảo | 2.1 | `definition_of_ham_spam_scam.md` mục 4 |
+| Con đường và lề của SVM | 2.4 | Vẽ minh họa |
+| Kiến trúc CharCNN | 2.5 | `src/scam_baseline/models/charcnn.py` |
+| Quá trình học của CharCNN | 3.3 | `artifacts/bilingual/charcnn/training_history.json` |
+| F1 từng loại ở tầng 2 | 4.4, 4.5 | `reports/tier2_vi/per_class.csv`, `reports/tier2_en/per_class.csv` |
+| Thử SVM chỉ từ, chỉ ký tự, cả hai | 4.3 | `reports/ablation/svm_word_char.csv` |
+| Margin và tỉ lệ đoán đúng | 4.7 | `reports/error_analysis/t1_margin.csv` |
+
+### Bảng cần có
+
+| Bảng | Nguồn |
+|---|---|
+| Nguồn dữ liệu, số tin, phân bố các loại | `TONG_QUAN_DU_AN.md` mục 4, `reports/tier2_vi/summary.md`, `reports/tier2_en/summary.md` |
+| Kết quả tầng 1, **tách Việt và Anh** | `reports/tier1/tier1_comparison.csv`, `TONG_QUAN_DU_AN.md` mục 5.6 |
+| Kết quả tầng 2 và cả chuỗi | `reports/tier2_vi/summary.md`, `reports/tier2_en/summary.md` |
+| Tin thật: SMS và Zalo/Messenger | `reports/vi_crawl_full`, `reports/vi_crawl_run3` |
+| Phân tích lỗi | `PHAN_TICH_LOI.md` |
+| Công trình liên quan | Mục 2.10 của file này |
+
+### Không đưa vào báo cáo
+
+- Tin nhắn thật có tên, số điện thoại, số tài khoản.
+- Ảnh báo chí chưa rõ quyền sử dụng.
+- Đám mây từ, vì khó rút ra kết luận.
+- Bảng nhầm lẫn của cả 3 mô hình: để SVM trong bài, còn lại vào phụ lục.
+- Số từ `artifacts/naive_bayes`, `artifacts/vietnamese_3class` trong bảng chính, và thư mục `final`. Mô hình `final` đã học cả tin chấm.
+
+Cả báo cáo nên có khoảng 12–15 hình. Slide chỉ cần 6–8 hình.
+
+### Trước khi nộp, kiểm tra
+
+- [ ] Hình nào cũng có số, tên, và một câu nói người đọc cần thấy gì.
+- [ ] Hình nào cũng ghi rõ tập dữ liệu và số tin.
+- [ ] Trục tung bắt đầu từ 0, hoặc ghi rõ nếu không.
+- [ ] Số trong hình khớp với bảng và với bài viết.
+- [ ] Đọc được khi in đen trắng.
+
+Cách chèn vào LaTeX:
+
+```latex
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{Images/ra_200_tin.png}
+  \caption{Điểm của SVM trước và sau khi rà nhãn (189 tin tiếng Anh).}
+  \label{fig:ra-200-tin}
+\end{figure}
+```
 
 ---
 
