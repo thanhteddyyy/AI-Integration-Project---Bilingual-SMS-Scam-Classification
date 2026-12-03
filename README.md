@@ -1,13 +1,17 @@
 # Phát hiện tin nhắn lừa đảo song ngữ Việt–Anh (Bilingual SMS Scam Classification)
 
-Đồ án tổng hợp hướng Trí tuệ nhân tạo – HK261. **Trạng thái: 28/11/2026 – đã chốt pipeline và mô hình của cả hai tầng.**
+Đồ án tổng hợp hướng Trí tuệ nhân tạo – HK261. **Cập nhật 03/12/2026 – đã chốt mô hình của cả hai tầng; đang làm giao diện, báo cáo và slide.**
 
 Nhập một tin nhắn tiếng Việt hoặc tiếng Anh, hệ thống trả lời:
 1. Tin **bình thường** (`legitimate`), **rác / quảng cáo** (`spam`) hay **lừa đảo** (`scam`);
-2. nếu là lừa đảo **tiếng Việt**: thuộc **loại lừa đảo nào** (9 loại), kèm lời khuyên;
+2. nếu là lừa đảo: thuộc **loại nào** (tiếng Việt 9 loại, tiếng Anh 6 loại), kèm lời khuyên;
 3. các từ khiến mô hình nghi ngờ, mức độ chắc chắn, và cảnh báo khi tin yêu cầu chuyển / mượn tiền.
 
-Toàn bộ mô hình được **train từ đầu** trên dữ liệu của đồ án (không dùng API, không dùng model train sẵn, không dùng dữ liệu do LLM sinh).
+Toàn bộ mô hình được **train từ đầu** trên dữ liệu của đồ án (không dùng API, không dùng model train sẵn, không dùng tin nhắn do AI viết).
+AI có hỗ trợ rà nhãn; xem giới hạn ở mục 3.
+
+**Thành viên mới:** đọc [mục lục tài liệu](docs/README.md), rồi [tổng quan dự án](docs/TONG_QUAN_DU_AN.md).
+Mô hình, hình và một phần bảng điểm **không có trên GitHub**: xin nhóm gửi `demo_bundle.zip` (làm UI) hoặc `artifacts` và `reports` (viết báo cáo).
 
 ---
 
@@ -22,9 +26,8 @@ Nhận diện ngôn ngữ  ── Naive Bayes trên cụm 1–3 ký tự (vi / e
    ▼
 TẦNG 1 ── Linear SVM song ngữ: legitimate / spam / scam ──► legitimate, spam: dừng
    │ scam
-   ├── tiếng Anh: dừng (chưa có tầng 2 tiếng Anh)
-   ▼ tiếng Việt
-TẦNG 2 ── Linear SVM tiếng Việt: 1 trong 9 loại lừa đảo → nhóm theo định nghĩa → lời khuyên
+   ├── tiếng Việt ─► TẦNG 2 VIỆT ── Linear SVM: 1 trong 9 loại lừa đảo
+   └── tiếng Anh  ─► TẦNG 2 ANH  ── Linear SVM: 1 trong 6 loại lừa đảo
    ▼
 Kết quả: nhãn, loại lừa đảo, từ đặc trưng, margin (độ chắc chắn), cảnh báo bằng luật
 ```
@@ -32,39 +35,40 @@ Kết quả: nhãn, loại lừa đảo, từ đặc trưng, margin (độ chắ
 | Thành phần | Mô hình chốt | Quy tắc chọn (cố định trước khi xem kết quả) |
 |---|---|---|
 | Tầng 1 (ham / spam / scam) | **Linear SVM song ngữ** | F2 lớp scam cao nhất trên validation (bỏ sót lừa đảo nguy hiểm hơn báo nhầm) |
-| Tầng 2 (9 loại lừa đảo, tiếng Việt) | **Linear SVM** | macro-F1 trung bình CV 5 lượt chia theo khuôn (mọi loại quan trọng như nhau) |
+| Tầng 2 Việt (9 loại) và Anh (6 loại) | **Linear SVM** cho mỗi tiếng | macro-F1 trung bình CV 5 lượt chia theo khuôn (mọi loại quan trọng như nhau) |
 | Nhận diện ngôn ngữ | Naive Bayes cụm ký tự 1–3 | – |
 | Cảnh báo chuyển / mượn tiền | Luật (regex), **không đổi nhãn** | Lừa đảo giọng người quen không phân biệt được chỉ từ chữ |
 
 Cả hai tầng đều so sánh 3 mô hình: **Naive Bayes**, **Linear SVM** và **CharCNN** (mạng tích chập mức ký tự tự cài bằng PyTorch,
-theo Zhang và cộng sự 2015). SVM được chọn ở cả hai tầng; CharCNN gần ngang trên tập test nhưng kém rõ trên tin thật.
+theo Zhang và cộng sự 2015). SVM đứng đầu theo tiêu chí chọn ở cả hai tầng, nhưng không thắng ở mọi phép đo (mục 3).
 
 ---
 
-## 2. Trạng thái (28/11/2026)
+## 2. Trạng thái (03/12/2026)
 
 | Phần | Trạng thái |
 |---|---|
 | Dữ liệu: gán nhãn lại, chia theo khuôn, chống rò rỉ, tin thật crawl 3 đợt | ✅ Đã chốt |
 | Tầng 1: NB / SVM / CharCNN × 3 thiết lập (Việt, Anh, song ngữ) | ✅ Chốt SVM song ngữ |
-| Tầng 2: NB / SVM / CharCNN, 9 loại lừa đảo tiếng Việt | ✅ Chốt SVM |
+| Tầng 2: NB / SVM / CharCNN, tiếng Việt 9 loại, tiếng Anh 6 loại | ✅ Chốt SVM |
 | Nhận diện ngôn ngữ + `predict_pipeline` (ghép cả hệ thống) | ✅ |
 | Phân tích lỗi | ✅ `docs/PHAN_TICH_LOI.md` |
-| Notebook Colab chạy lại cả 2 tầng | ✅ Bản chính thức = lần chạy Colab 28/11 (SVM/NB trùng 100% với bản trên máy) |
-| Gói demo cho giao diện (`demo_bundle.zip`) | ✅ Lõi dự đoán xong |
-| Giao diện demo (Gradio) | ⬜ Đang làm |
+| Notebook Colab | ✅ Bản chính thức: 28/11 (tầng 1, tầng 2 Việt) và 30/11 (tầng 2 Anh) |
+| Rà 200 tin tiếng Anh, thử SVM chỉ từ / chỉ ký tự | ✅ `docs/NHAT_KY_BUOI_GIANG.md` |
+| Gói demo (`demo_bundle.zip`) | ✅ Đủ 4 mô hình |
+| Giao diện demo (Gradio) | ⬜ Có hướng dẫn: `docs/HUONG_DAN_UI.md` |
 | Báo cáo + slide | ⬜ Đang làm (sườn: `docs/SUON_BAO_CAO.md`) |
-| Tầng 2 tiếng Anh | ✖ Ngoài phạm vi (hướng phát triển) |
 
 ---
 
-## 3. Kết quả chính (bản chính thức: Colab 28/11)
+## 3. Kết quả chính (bản chính thức: Colab 28/11 và 30/11)
 
 **Tầng 1 – SVM song ngữ**
 
 | Đo gì | Kết quả |
 |---|---|
-| Validation / test: F2 lớp scam | 93,6 / 91,9 |
+| Validation: F2 lớp scam (dùng để chọn) | 93,6 |
+| Test: F2 lớp scam gộp / Anh / Việt | 91,9 / 93,0 / **69,9** |
 | Tin lừa đảo **SMS tiếng Việt thật** (crawl báo chí, 3 đợt) | **35/39 (90%)** |
 | Tin lừa đảo **Zalo / Messenger** thật | 2/14 – điểm yếu chính |
 | Báo nhầm tin tiếng Việt thật (`vie_sms`, 2.870 tin) | 1,0% |
@@ -82,10 +86,20 @@ theo Zhang và cộng sự 2015). SVM được chọn ở cả hai tầng; CharC
 | **SVM** | **79,5 ± 4,6** | **76,1** | 6/9 | 5/9 |
 | CharCNN | 61,9 ± 8,1 | 58,2 | 5/9 | 4/9 |
 
-Chi tiết: `reports/tier1/tier1_selection.md`, `reports/tier2_vi/summary.md`, `reports/error_analysis/summary.md`.
+**Tầng 2 – 6 loại lừa đảo tiếng Anh**
+
+| Model | CV macro-F1 (chọn) | Macro-F1 trên 110 tin rà tay | Macro-F1 SmishX | Cả chuỗi trên SmishX |
+|---|---|---|---|---|
+| Naive Bayes | 75,8 ± 1,7 | 73,8 | **58,8** | **71,1** |
+| **SVM** | **82,0 ± 1,2** | **83,7** | 56,3 | 64,1 |
+| CharCNN | 78,0 ± 0,9 | 83,2 | 52,3 | 59,2 |
+
+Chi tiết: `reports/tier1/tier1_selection.md`, `reports/tier2_vi/summary.md`, `reports/tier2_en/summary.md`, `reports/error_analysis/summary.md`.
 
 **Giới hạn chính:** lừa đảo giọng cá nhân / qua chat gần như không bắt được (nội dung giống tin người quen thật);
-tin lừa đảo không có link khó bắt hơn; scam tiếng Việt để train chỉ từ một nguồn; tin thật tiếng Việt còn ít (khoảng tin cậy rộng).
+tin lừa đảo không có link khó bắt hơn; gần như toàn bộ scam tiếng Việt để train từ một nguồn; tin thật tiếng Việt còn ít.
+Nhãn tiếng Anh còn sai: rà 200 tin test (AI đề xuất, một thành viên xem lại và đồng ý) thì 41 nhãn đổi; trên 189 tin dùng được,
+F2 của SVM từ 95,1 còn **87,2**. Ba mô hình gần hòa trên mẫu này. Trên test tiếng Việt, CharCNN có F2 cao hơn (78,7) nhưng báo nhầm nhiều hơn.
 
 ---
 
@@ -95,9 +109,9 @@ tin lừa đảo không có link khó bắt hơn; scam tiếng Việt để trai
 
 | Nguồn | File (`data/raw/`) | Ngôn ngữ | Vai trò |
 |---|---|---|---|
-| Tập **SpamScam** của Tuấn | `train_dataset_spamscam_v3.csv`, `test_dataset_spamscam_v3.csv` | Việt | **Tập chính tiếng Việt**: ham / spam / scam + loại lừa đảo; nguồn duy nhất của tầng 2 |
+| Tập **SpamScam** của Tuấn | `train_dataset_spamscam_v3.csv`, `test_dataset_spamscam_v3.csv` | Việt | **Tập chính tiếng Việt**: ham / spam / scam + loại lừa đảo; nguồn chính của tầng 2 Việt |
 | **vie-spam-sms** (2015) | `vie_sms_corpus_dev_v3.csv`, `vie_sms_corpus_holdout_v3.csv` | Việt | Tin thật: phần dev vào train (chữa lối tắt "có dấu = scam"), phần holdout làm external |
-| **IMC25** (Fishing for Smishing) | `final_dataset_output.csv` | Anh | **Tập chính tiếng Anh** (chủ yếu tin lừa đảo) |
+| **IMC25** (Fishing for Smishing) | `final_dataset_output.csv` | Anh | **Tập chính tiếng Anh** (chủ yếu tin lừa đảo); nguồn train tầng 2 Anh |
 | **SMS Phishing Dataset** | `Dataset_5971.csv` | Anh | Bổ sung tin bình thường (IMC25 chỉ có khoảng 200 tin bình thường) |
 | **SmishX** | `dataset.csv` | Anh | **Chỉ chấm** (external), không train |
 | **Crawl báo chí** (3 đợt, người duyệt 100%) | `vi_crawl_*.csv` | Việt | Đợt 1–2: chấm tầng 1 + thêm vào train tầng 2; đợt 3: external của tầng 2 |
@@ -106,12 +120,13 @@ Mỗi quyết định gán nhãn được lưu trong `data/review/` (file duyệ
 `definition_of_ham_spam_scam.md`.
 
 ### 4.2 Các bước xử lý chính
-- **Gán nhãn lại:** rà tay toàn bộ nhãn tiếng Việt (bản v3); rà 711 tin tiếng Anh nghi sai, 524 tin đổi nhãn hoặc loại.
+- **Gán nhãn lại:** rà gần hết nhãn tiếng Việt (bản v3, có AI và luật hỗ trợ); rà 711 tin tiếng Anh nghi sai, 524 tin đổi nhãn hoặc loại.
 - **Chống rò rỉ:** gộp tin trùng / gần trùng (SimHash + Union-Find), chia train/val/test **theo khuôn tin** (Jaccard cụm 3 từ ≥ 0,5).
   Trước khi sửa, 80% tin scam test có "anh em" trong train.
-- **Chống lối tắt:** thêm tin cá nhân thật → báo nhầm tin thật giảm 24% → 0,1%.
+- **Chống lối tắt:** thêm tin cá nhân thật → báo nhầm tin thật giảm 24% → 0,1% (bản Việt), 1,0% (bản song ngữ).
 - **Cân bằng:** giữ toàn bộ dữ liệu thật + `class_weight=balanced`; augment có kiểm soát chỉ cho train tiếng Việt.
-- **Che thông tin:** số tiền / SĐT / tên → `[MONEY]`, `[NUMBER]`, `[NAME]`…; giữ đường link (tên miền là dấu hiệu). Lý do và căn cứ:
+- **Che thông tin:** số tiền / SĐT / tên → `[MONEY]`, `[NUMBER]`, `[NAME]`…; giữ link tiếng Việt, link tiếng Anh thành `<URL>`.
+  Một phần tin Việt (`vie-spam-sms`) chưa che. Lý do và căn cứ:
   `docs/TU_LIEU_CHE_THONG_TIN.md`.
 
 ### 4.3 Quy mô dữ liệu đã chốt
@@ -121,17 +136,19 @@ Mỗi quyết định gán nhãn được lưu trong `data/review/` (file duyệ
 | Tiếng Việt (`data/processed_vi_balanced/`) | 4.899 | 712 | 565 | 2.896 |
 | Tiếng Anh (`data/processed_en_balanced/`) | 8.120 | 3.175 | 2.829 | 1.023 |
 | **Song ngữ – tầng 1** (`data/processed_bilingual/`) | **13.018** | 3.886 | 3.394 | 3.917 |
-| **Tầng 2** (`data/processed_tier2_vi/`) | 438 | 86 | 84 | 9 |
+| **Tầng 2 Việt** (`data/processed_tier2_vi/`) | 438 | 86 | 84 | 9 |
+| **Tầng 2 Anh** (`data/processed_tier2_en/`) | 10.158 | 1.792 | 110 | 142 |
 
-9 loại lừa đảo tầng 2: `banking_finance`, `gov_utility_services`, `delivery_logistics` (giả mạo tổ chức) · `job_task_scam`,
+9 loại lừa đảo tiếng Việt: `banking_finance`, `gov_utility_services`, `delivery_logistics` (giả mạo tổ chức) · `job_task_scam`,
 `investment`, `loan_debt` (tài chính & việc làm ảo) · `prize_lottery` (trúng thưởng) · `social_impersonation`, `other_scam` (mở rộng).
+Tiếng Anh có 6 loại: bỏ `job_task_scam`, `investment`, `loan_debt` vì không đủ dữ liệu.
 
 ---
 
 ## 5. Cấu trúc thư mục
 
 ```text
-configs/                    Cấu hình YAML: bilingual / vietnamese_balanced / english_balanced (tầng 1), tier2_vietnamese (tầng 2)
+configs/                    Cấu hình YAML: bilingual / vietnamese_balanced / english_balanced (tầng 1), tier2_vietnamese / tier2_english (tầng 2)
 data/raw/                   Dữ liệu gốc + tin crawl đã duyệt
 data/review/                Mọi quyết định gán nhãn (file duyệt, overrides)
 data/processed_*/           Dữ liệu đã xử lý, đã chia tập – dùng để train
@@ -143,9 +160,10 @@ src/scam_baseline/
   predict.py                ScamDetector / predict_pipeline – ghép cả hệ thống
   evaluation.py, cli.py     Độ đo (F2, macro-F1, MCC, Wilson CI…), dòng lệnh
 scripts/                    Train tầng 2, nhận diện ngôn ngữ, so sánh / chọn mô hình, chấm tin thật, phân tích lỗi, đóng gói
-notebooks/                  colab_tier1_tier2.ipynb (chạy lại cả 2 tầng), notebook crawl
+notebooks/                  colab_tier1_tier2.ipynb (tầng 1 + tầng 2 Việt), colab_tier2_en.ipynb (tầng 2 Anh), notebook crawl
 demo/README.md              Giao diện dữ liệu trả về cho người làm demo
-docs/                       Nhật ký, phân tích lỗi, tư liệu báo cáo
+docs/                       Mục lục (README.md), nhật ký, hướng dẫn, tư liệu báo cáo
+report/                     Báo cáo LaTeX
 tests/                      39 test (pytest)
 artifacts/, reports/        Model và báo cáo sinh ra khi chạy (không vào git, trừ vài file tổng hợp)
 ```
@@ -181,14 +199,16 @@ print(r["label"], r["scam_type"], r["label_margin"], r["advice"], r["warnings"])
 
 Các khóa của kết quả: `demo/README.md`. Margin < 0,3 nghĩa là mô hình phân vân (khi đó chỉ đúng khoảng 50%).
 
-### 7.2 Chạy lại toàn bộ trên Google Colab (cách khuyến nghị)
+### 7.2 Chạy lại trên Google Colab (tầng 1 và tầng 2 Việt)
 
 ```powershell
 py -3.11 scripts/make_colab_notebook.py   # sinh notebooks/colab_tier1_tier2.ipynb
 py -3.11 scripts/package_for_colab.py     # tạo bilingual-scam-colab.zip ở thư mục gốc (code + dữ liệu đã xử lý)
 ```
 Trên Colab: `File → Upload notebook` → `Runtime → T4 GPU` → kéo thả zip vào thanh Files → `Run all` (20–35 phút).
-Kết quả tải về `colab_results.zip` (model + báo cáo cả 2 tầng).
+Kết quả tải về `colab_results.zip` (model + báo cáo tầng 1 và tầng 2 Việt).
+
+Tầng 2 Anh: chạy `py -3.11 scripts/prepare_colab_tier2_en.py`, rồi dùng `notebooks/colab_tier2_en.ipynb`.
 
 ### 7.3 Chạy trên máy
 
@@ -214,7 +234,7 @@ py -3.11 scripts/error_analysis.py                     # → reports/error_analy
 ### 7.4 Gói demo cho giao diện
 
 ```powershell
-py -3.11 scripts/package_demo.py   # → demo_bundle/ + demo_bundle.zip (3 model + code dự đoán, không cần PyTorch)
+py -3.11 scripts/package_demo.py   # → demo_bundle/ + demo_bundle.zip (4 model + code dự đoán, không cần PyTorch)
 ```
 
 ### 7.5 Test
@@ -235,6 +255,10 @@ Dữ liệu trong `data/processed_*/` đã có sẵn trong repo. Muốn tạo l�
 
 | File | Nội dung |
 |---|---|
+| `docs/README.md` | **Mục lục, đọc đầu tiên** |
+| `docs/TONG_QUAN_DU_AN.md` | Tổng quan, kết quả mới nhất, phân công báo cáo |
+| `docs/NHAT_KY_BUOI_GIANG.md` | Giải thích SVM, độ đo, kết quả 03/12 |
+| `docs/HUONG_DAN_UI.md` | Làm giao diện: code mẫu, bảng kiểm tra |
 | `docs/TONG_KET_TIEN_DO.md` | Tiến độ chung, kết quả, việc còn lại |
 | `docs/NHAT_KY_THAY_DOI_DU_LIEU.md` | Mọi thay đổi dữ liệu và lý do |
 | `docs/NHAT_KY_TANG2.md` | Tầng 2: danh sách lớp, quyết định, tư liệu báo cáo (mục 7) |
@@ -244,6 +268,6 @@ Dữ liệu trong `data/processed_*/` đã có sẵn trong repo. Muốn tạo l�
 | `docs/rerank_experiment.md` | Thí nghiệm ghép SVM + CharCNN ở tầng 1 (không hơn SVM đơn) |
 | `docs/HANDOFF_xu_ly_du_lieu_tieng_viet.md` | Chi tiết kỹ thuật xử lý dữ liệu tiếng Việt |
 | `docs/huong_dan_crawl_vi_scam.md` | Hướng dẫn crawl tin lừa đảo từ báo chí |
-| `docs/SUON_BAO_CAO.md` | Sườn báo cáo đồ án |
+| `docs/SUON_BAO_CAO.md` | Sườn báo cáo, hướng dẫn hình và bảng |
 | `definition_of_ham_spam_scam.md` | Định nghĩa ham / spam / scam và các loại lừa đảo |
 | `demo/README.md` | Giao diện dữ liệu cho người làm demo |
