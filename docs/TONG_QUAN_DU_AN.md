@@ -1,6 +1,6 @@
 # Tổng quan dự án – Phân loại tin nhắn SMS lừa đảo song ngữ
 
-Cập nhật: **30/11/2026** · Nhánh: `bilingual-meta-features`
+Cập nhật: **03/12/2026** · Nhánh: `bilingual-meta-features`
 
 Tài liệu này dành cho thành viên nhóm cần nắm lại toàn bộ dự án trước khi viết báo cáo: dự án làm gì, đã làm những gì theo
 thứ tự thời gian, kết quả ra sao, số liệu nằm ở đâu, và ai viết phần nào của báo cáo. Chi tiết kỹ thuật vẫn nằm ở các tài liệu
@@ -42,7 +42,8 @@ Kết quả: nhãn, loại lừa đảo, nhóm theo định nghĩa, lời khuyê
 | Cảnh báo chuyển / mượn tiền | Luật (regex), **không đổi nhãn** | Lừa đảo giọng người quen không phân biệt được chỉ từ chữ |
 
 Ở mỗi tầng nhóm đều so sánh 3 mô hình: **Naive Bayes** (xác suất), **Linear SVM** (TF-IDF n-gram từ + n-gram ký tự) và
-**CharCNN** (mạng tích chập mức ký tự, tự cài bằng PyTorch). **SVM thắng ở cả 4 chỗ cần chọn.** Đây là một kết luận gọn để đưa vào báo cáo.
+**CharCNN** (mạng tích chập mức ký tự, tự cài bằng PyTorch). **SVM đứng đầu theo tiêu chí chọn ở cả tầng 1, tầng 2 Việt và tầng 2 Anh**,
+nhưng không thắng mọi phép đo (xem mục 5.6).
 
 ---
 
@@ -60,6 +61,7 @@ Kết quả: nhãn, loại lừa đảo, nhóm theo định nghĩa, lời khuyê
 | 28/11 | Crawl đợt 3 (tin thật cho tầng 2), **phân tích lỗi**, notebook Colab chạy lại cả 2 tầng | **Lần chạy Colab 28/11 là kết quả chính thức** (SVM/NB trùng 100% với bản chạy trên máy) |
 | 29/11 | Lên kế hoạch tầng 2 tiếng Anh: vấn đề là **nhãn IMC25 chưa đáng tin** | Chốt 6 lớp; train trên nhãn IMC25, rà tay một tập vàng để chấm |
 | 30/11 | Rà tay 150 tin IMC25 + 163 tin SmishX. Train tầng 2 tiếng Anh trên Colab. Dựng sườn báo cáo LaTeX (`report/`) | **Chốt SVM** (CV 82,0 ± 1,2; gold 83,7). Còn 110 tin vàng + 142 tin SmishX |
+| 03/12 | Rà 200 tin test tiếng Anh (AI đề xuất, một thành viên xem và đồng ý). Thử SVM chỉ từ / chỉ ký tự / cả hai. Viết hướng dẫn UI, đóng gói lại demo, dọn repo | Điểm tiếng Anh cũ lạc quan; giữ mô hình, nêu là hạn chế (mục 5.6) |
 
 ---
 
@@ -155,10 +157,24 @@ Những điểm cần giải thích khi viết:
 5. Test tiếng Anh lạc quan hơn thực tế vì IMC25 test giống train hơn SmishX. Con số thực tế là SmishX.
 
 ### 5.5 Giới hạn cần nêu
+- Nhãn tiếng Anh chỉ được rà một phần (711 tin nghi sai); AI có hỗ trợ rà nhãn.
+- Một phần dữ liệu tiếng Việt (`vie-spam-sms`) chưa che thông tin cá nhân.
 - Tin lừa đảo tiếng Việt thật còn ít, nên khoảng tin cậy rộng.
 - Scam tiếng Việt để train chỉ từ một nguồn (tập Tuấn); loại scam tiếng Anh cũng chỉ từ một nguồn (IMC25).
 - Gần như không bắt được lừa đảo qua Zalo/Messenger và giọng cá nhân.
 - Danh sách lớp tầng 2 tiếng Anh khác tiếng Việt, vì do dữ liệu có sẵn quyết định.
+
+### 5.6 Kết quả bổ sung 03/12
+- **F2 tầng 1 phải tách theo tiếng.** Test gộp 91,9; tiếng Anh 93,0; tiếng Việt chỉ 69,9.
+- **Nhãn tiếng Anh sai.** Rà 200 tin test ngẫu nhiên: đổi 41 nhãn (đều từ IMC25), bỏ 11 tin. Trên 189 tin còn lại, SVM:
+  F2 95,1 → **87,2**, báo nhầm 6,9% → **41,3%**. Ba mô hình gần hòa (87,2 / 87,2 / 87,5). Mẫu này có nhiều tin dịch vụ dễ nhầm,
+  nên 41,3% không phải tỉ lệ báo nhầm ngoài đời.
+- **SVM không thắng nhờ ký tự.** Cùng chỉ xem từ, SVM hơn NB: tầng 1 93,6 / 92,3; tầng 2 Việt 78,3 / 70,2; tầng 2 Anh 80,6 / 75,8.
+  Thêm ký tự chỉ cải thiện nhẹ.
+- **SVM không thắng mọi nơi.** Test tiếng Việt tầng 1: CharCNN F2 78,7 so với SVM 69,9, nhưng báo nhầm 11,9% so với 3,3%.
+  Tầng 2 Anh trên SmishX: NB 58,8 so với SVM 56,3.
+- **Tin OTP tiếng Anh bị báo nhầm.** Trong train tiếng Anh, 32/35 tin có chữ OTP mang nhãn lừa đảo.
+- Cách giải thích các độ đo và câu trả lời phản biện: [NHAT_KY_BUOI_GIANG.md](NHAT_KY_BUOI_GIANG.md).
 
 ---
 
@@ -168,8 +184,8 @@ Những điểm cần giải thích khi viết:
 |---|---|
 | Dữ liệu, tầng 1, tầng 2 VI, tầng 2 EN, nhận diện ngôn ngữ, `predict_pipeline` | ✅ Xong |
 | Phân tích lỗi | ✅ Tầng 1 + tầng 2 VI (`PHAN_TICH_LOI.md`); tầng 2 EN có trong `reports/tier2_en/` |
-| Gói demo (`scripts/package_demo.py`) | ✅ Lõi dự đoán xong; cần chạy lại để gói thêm model tầng 2 tiếng Anh |
-| Giao diện demo (Gradio) | ⬜ Đang làm |
+| Gói demo (`demo_bundle.zip`) | ✅ Đóng gói lại 03/12, đủ 4 mô hình |
+| Giao diện demo (Gradio) | ⬜ Có hướng dẫn và code mẫu: [HUONG_DAN_UI.md](HUONG_DAN_UI.md) |
 | Báo cáo LaTeX (`report/`) | ⬜ Đã có sườn, đang viết (phân công ở mục 7) |
 | Slide | ⬜ |
 

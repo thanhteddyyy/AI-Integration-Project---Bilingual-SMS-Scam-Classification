@@ -1,4 +1,4 @@
-"""Build demo_bundle/ (+ demo_bundle.zip): the 3 models + prediction code, for the teammate building the demo.
+"""Build demo_bundle/ (+ demo_bundle.zip): the 4 models + prediction code, for the teammate building the demo.
 
 Usage (from the repository root):  py -3.11 scripts/package_demo.py
 The bundle is NOT in git (models are large) – send the zip.
@@ -40,6 +40,7 @@ def main() -> None:
     shutil.copytree(ROOT / "src" / "scam_baseline", OUT / "scam_baseline",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(ROOT / "demo" / "README.md", OUT / "README.md")
+    shutil.copy2(ROOT / "docs" / "HUONG_DAN_UI.md", OUT / "HUONG_DAN_UI.md")
     # try_pipeline.py without the repo paths
     script = (ROOT / "scripts" / "try_pipeline.py").read_text(encoding="utf-8")
     script = script.replace('sys.path.insert(0, str(ROOT / "src"))', 'sys.path.insert(0, str(ROOT))')
@@ -47,7 +48,7 @@ def main() -> None:
     script = script.replace("detector = ScamDetector(args.artifacts)", 'detector = ScamDetector(args.artifacts or ROOT / "models")')
     (OUT / "try_pipeline.py").write_text(script, encoding="utf-8")
     reqs = [f"scikit-learn=={version('scikit-learn')}", f"numpy=={version('numpy')}", f"scipy=={version('scipy')}",
-            f"joblib=={version('joblib')}", f"pandas=={version('pandas')}", "# demo UI:", "gradio"]
+            f"joblib=={version('joblib')}", f"pandas=={version('pandas')}", "# demo UI:", "gradio==6.30.0"]
     (OUT / "requirements.txt").write_text("\n".join(reqs) + "\n", encoding="utf-8")
     write_model_info()
     zip_path = shutil.make_archive(str(ROOT / "demo_bundle"), "zip", root_dir=ROOT, base_dir="demo_bundle")

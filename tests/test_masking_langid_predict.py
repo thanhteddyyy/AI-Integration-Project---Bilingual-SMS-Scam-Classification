@@ -54,7 +54,11 @@ def test_pipeline_contract_and_routing():
     assert vi["language"] == "vi" and vi["label"] == "scam" and vi["scam_type"] == "banking_finance"
     assert vi["scam_group"] == "3.1_brand_authority_spoofing" and vi["advice"]
     en = d.predict("Your account has been locked. Verify now at secure-bank-login.com")
-    assert en["language"] == "en" and en["scam_type"] is None and en["notes"]
+    assert en["language"] == "en" and en["label"] == "scam"
+    if d.tier2_en is None:  # the English tier-2 model is optional
+        assert en["scam_type"] is None and en["notes"]
+    else:
+        assert en["scam_type"] == "banking_finance" and en["advice"] and not en["notes"]
     borrow = d.predict("Co du 500k khong, cho muon tam co viec. Sang mai gui lai duoc khong?")
     assert borrow["warnings"]
     assert d.predict("   ")["label"] is None
