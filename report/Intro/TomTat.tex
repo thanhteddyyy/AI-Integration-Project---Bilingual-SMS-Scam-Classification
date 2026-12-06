@@ -1,7 +1,9 @@
 \section*{Tóm tắt}
 \thispagestyle{empty}
 
-% Nội dung nhóm tự điền
+Đồ án tổng hợp xây dựng hệ thống phân loại tin nhắn SMS lừa đảo song ngữ Việt--Anh theo kiến trúc hai tầng, toàn bộ mô hình được tự huấn luyện từ đầu trên tập dữ liệu của nhóm (không sử dụng API bên ngoài, trọng số tiền huấn luyện sẵn hay dữ liệu sinh bởi mô hình ngôn ngữ lớn). Hệ thống giải quyết triệt để các vấn đề phổ biến của dữ liệu tin nhắn như nhiễu nhãn, rò rỉ mẫu cùng kịch bản (\textit{template family leakage}) và học lối tắt theo ngôn ngữ hoặc nguồn dữ liệu thông qua việc tích hợp sáu nguồn (gồm tin lừa đảo tiếng Việt thu thập từ báo chí được duyệt tay 100\%), áp dụng thuật toán SimHash + Union-Find và chia tách theo khuôn tin (giảm rò rỉ từ $80\%$ xuống $0\%$, giảm báo nhầm tin thật từ $24\%$ xuống $0,1\text{--}1,0\%$).
+
+Ở mỗi bài toán, đồ án đối chiếu ba mô hình gồm \textit{Multinomial Naive Bayes}, \textit{Linear SVM} (kết hợp TF-IDF từ và $n$-gram ký tự) và mạng học sâu \textit{CharCNN} tự cài đặt bằng PyTorch. Theo quy tắc chọn cố định trước khi kiểm thử, \textbf{Linear SVM} chiến thắng nhất quán ở cả bộ phân loại tầng 1 song ngữ (Validation $F_2 = 93,65\%$, Test $F_2 = 91,90\%$, bắt $35/39$ tin SMS tiếng Việt thật qua 3 đợt crawl và $84,7\%$ trên SmishX), tầng 2 tiếng Việt 9 lớp (CV $\text{Macro-}F_1 = 79,5 \pm 4,6\%$, Test $76,1\%$) và tầng 2 tiếng Anh 6 lớp (CV $\text{Macro-}F_1 = 82,0 \pm 1,2\%$, Gold test $83,7\%$), kết hợp cùng bộ nhận diện ngôn ngữ đạt $99,50\%$ trên tập kiểm thử. Cuối cùng, hệ thống được đóng gói gọn nhẹ chạy trên CPU ($\sim 0,15$~giây/tin) kèm giao diện Gradio hiển thị nhãn, loại lừa đảo, lời khuyên, từ khóa giải thích, độ tin cậy \texttt{margin} và cảnh báo chuyển tiền bằng luật.
 
 \clearpage
 \pagenumbering{arabic}

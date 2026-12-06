@@ -1,7 +1,51 @@
 \section{Tổng kết}
+
 \subsection{Nhận xét}
+Đồ án đã hoàn thành toàn bộ hệ thống phân loại tin nhắn SMS lừa đảo song ngữ Việt--Anh theo kiến trúc hai tầng, tuân thủ chặt chẽ yêu cầu học thuật của môn học: mọi mô hình đều được tự cài đặt và huấn luyện từ đầu trên tập dữ liệu đã chuẩn hóa của nhóm, tuyệt đối không sử dụng API bên ngoài hay trọng số tiền huấn luyện sẵn. Bảng~\ref{tab:goal_achievement} tổng hợp mức độ hoàn thành so với các mục tiêu kỹ thuật đặt ra ở Chương~1.
+
+\begin{table}[h!]
+\centering
+\caption{Đối chiếu kết quả thực tế với các mục tiêu kỹ thuật của đồ án}
+\label{tab:goal_achievement}
+\small
+\begin{tabularx}{\textwidth}{l X c}
+\toprule
+\textbf{Mục tiêu kỹ thuật} & \textbf{Kết quả đạt được và minh chứng số liệu} & \textbf{Trạng thái} \\
+\midrule
+1. Chuẩn hóa dữ liệu và chống rò rỉ & Gộp 6 nguồn, gán nhãn lại bản v3 (VI) và rà soát nhãn EN; khử trùng lặp bằng SimHash + Union-Find, chia theo khuôn tin giảm rò rỉ từ $80\%$ xuống $0\%$; giảm báo nhầm lối tắt từ $24\%$ xuống $0,1\text{--}1,0\%$; bổ sung tin thật crawl báo chí qua 3 đợt. & Đạt \\
+2. Hiện thực và đối chiếu 3 phương pháp & Hoàn thiện trọn vẹn Naive Bayes, Linear SVM (Word+Char TF-IDF) và CharCNN (PyTorch tự xây) trên cùng giao thức huấn luyện và dừng sớm công bằng. & Đạt \\
+3. Kiến trúc 2 tầng song ngữ hoàn chỉnh & Bộ nhận diện ngôn ngữ đạt $99,50\%$ trên \textit{test} (tiếng Việt bỏ dấu $97,52\%$); Tầng 1 chốt Linear SVM song ngữ (Val $F_2 = 93,65\%$, Test $F_2 = 91,90\%$, bắt $35/39$ tin SMS VI thật, SmishX $84,7\%$); Tầng 2 VI 9 lớp chốt SVM (CV $79,5 \pm 4,6\%$, Test $76,1\%$); Tầng 2 EN 6 lớp chốt SVM (CV $82,0 \pm 1,2\%$, Gold test $83,7\%$). & Đạt \\
+4. Đánh giá chuẩn xác cho dữ liệu lệch lớp & Cố định quy tắc chọn mô hình trước khi kiểm thử ($F_2$ lớp \texttt{scam} ở Tầng 1, Macro-$F_1$ CV 5 lượt theo khuôn ở Tầng 2), bổ sung MCC, FPR, khoảng tin cậy Wilson 95\% và phân tích lỗi phản thực tế. & Đạt \\
+5. Đóng gói suy luận và giao diện demo & Đóng gói bộ 4 mô hình gọn nhẹ chạy trên CPU ($\sim 0,15$~giây/tin) kèm giao diện Gradio trực quan, giải thích từ khóa, ngưỡng phân vân và cảnh báo chuyển tiền. & Đạt \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Qua quá trình thực nghiệm, nhóm rút ra ba bài học kỹ thuật trọng tâm:
+\begin{itemize}
+    \item \textbf{Chất lượng dữ liệu và chia tập theo khuôn tin mang tính quyết định:} Khi chưa loại bỏ rò rỉ cùng khuôn, kết quả kiểm thử bị thổi phồng giả tạo và che khuất các lối tắt nguy hiểm (như đồng nhất tiếng Việt có dấu với lừa đảo). Chia tập theo khuôn tin giúp phản ánh trung thực năng lực tổng quát của mô hình.
+    \item \textbf{Mô hình tuyến tính kết hợp $n$-gram từ và ký tự thắng thế trên SMS ngắn:} Linear SVM vượt trội cả Naive Bayes lẫn CharCNN trong việc tổng quát hóa ra tin nhắn thật ngoài miền (SmishX và tin crawl báo chí), đồng thời giữ tính tất định $100\%$ và chi phí triển khai rất thấp.
+    \item \textbf{Tập kiểm thử ngoài miền là thước đo không thể thay thế:} Kết quả trên tập \textit{test} nội bộ (đặc biệt với bộ IMC25) lạc quan hơn đáng kể so với dữ liệu thực tế từ báo chí Việt Nam hay bộ SmishX. Đánh giá song song cả hai loại tập giúp nhận diện đúng điểm mạnh và giới hạn của hệ thống.
+\end{itemize}
 
 \subsection{Hạn chế}
+Bên cạnh các kết quả khả quan, hệ thống hiện vẫn còn bảy hạn chế thực tế cần ghi nhận thẳng thắn:
+\begin{enumerate}
+    \item \textbf{Không phát hiện được lừa đảo giọng cá nhân và kênh chat (Zalo/Messenger):} Tầng 1 bắt $0/20$ tin nhắn lừa đảo mang giọng văn người thân, sếp nhờ hoặc mượn tiền (cũng như chỉ đạt $2/14$ tin crawl từ Zalo/Messenger). Nguyên nhân mang tính bản chất: nội dung văn bản không khác biệt so với tin nhắn thật của người quen; hành vi lừa đảo nằm ở việc tài khoản người gửi bị chiếm đoạt. Ca thử nghiệm \textit{``Mẹ ơi con đang cấp cứu...''} được mô hình gán nhãn \texttt{legitimate} và chỉ dựa vào luật regex để nhắc người dùng gọi điện xác minh.
+    \item \textbf{Tin lừa đảo không chứa liên kết có độ phủ thấp hơn:} Ở nhóm giọng tổ chức, tỷ lệ bắt trúng tin có chứa liên kết đạt $85,7\%$, trong khi tin chỉ yêu cầu chuyển khoản qua số tài khoản chỉ đạt $66,7\%$ và tin kêu gọi gọi điện hoặc nhắn Zalo đạt $71,0\%$.
+    \item \textbf{Báo nhầm ở một số tin giao dịch và tin OTP tiếng Anh:} Trên tập SmishX, các tin giao dịch hợp lệ tại Ấn Độ có kèm đường dẫn (\textit{``Click <URL>''}) bị báo nhầm tới $65,5\%$ do tập tin bình thường tiếng Anh khi huấn luyện chỉ có $2,6\%$ chứa liên kết. Tương tự, các tin OTP tiếng Anh rất ngắn thiếu tên thương hiệu (như ca thử nghiệm \textit{``Your OTP is 482913. Do not share it with anyone.''}) dễ bị nhận nhầm thành \texttt{scam} (\texttt{other\_scam}).
+    \item \textbf{Phụ thuộc đơn nguồn ở dữ liệu huấn luyện lừa đảo và lệch miền ở tầng 2 tiếng Anh:} Tin lừa đảo tiếng Việt dùng để huấn luyện chủ yếu đến từ một nguồn (tập SpamScam của Tuấn, nhiều mẫu sinh theo kịch bản), còn dữ liệu có nhãn loại hình tiếng Anh chỉ đến từ IMC25 (trong đó rà tay 150 mẫu cho thấy $27\%$ không phải scam hoặc không dùng được). Khi chuyển sang nguồn SmishX, mô hình SVM tầng 2 tiếng Anh giảm xuống Macro-$F_1 = 56,3\%$ (thấp hơn Naive Bayes đạt $58,8\%$).
+    \item \textbf{Cỡ mẫu tin thật tiếng Việt và các lớp nhỏ còn hạn chế:} Tập tin SMS lừa đảo tiếng Việt thật mới có 22 tin khuôn mới (đợt 1--2) và 9 tin (đợt 3), nên khoảng tin cậy Wilson 95\% còn rộng. Ở tầng 2, các lớp ít mẫu như \texttt{social\_impersonation} đạt $0/3$ trên tập test tiếng Việt và $0/1$ trên SmishX; đồng thời danh sách lớp giữa tiếng Việt (9 lớp) và tiếng Anh (6 lớp) chưa đồng nhất do thiếu dữ liệu loại việc làm/đầu tư/vay nợ trong IMC25.
+    \item \textbf{Chưa hiệu chỉnh xác suất và phạm vi giải thích từ vựng:} Hàm quyết định của \texttt{LinearSVC} chưa được quy đổi thành xác suất hiệu chỉnh (hệ thống khắc phục tạm bằng ngưỡng \texttt{margin} $< 0,3$). Ngoài ra, phần trích xuất từ khóa giải thích mới chiếu trên nhánh \texttt{word\_tfidf}, chưa trực quan hóa đóng góp của nhánh $n$-gram ký tự (\texttt{char\_tfidf}).
+    \item \textbf{Độ lệch che thông tin giữa các nguồn và ca ranh giới nhãn:} Dữ liệu huấn luyện giữa các nguồn có mức độ che số không đồng đều; một số ca ranh giới trong quy tắc gán nhãn tầng 2 (như tin giả mạo cho vay có nêu tên ngân hàng nhận tiền) vẫn gây nhầm lẫn giữa \texttt{loan\_debt} và \texttt{banking\_finance}.
+\end{enumerate}
 
 \subsection{Hướng phát triển}
-
+Từ những hạn chế đã phân tích, hệ thống có thể được cải tiến theo năm hướng trọng tâm sau:
+\begin{enumerate}
+    \item \textbf{Mở rộng và cân bằng dữ liệu đa kênh:} Thu thập bổ sung các mẫu lừa đảo qua nền tảng chat (Zalo, Messenger), lừa đảo không kèm liên kết (chuyển khoản, gọi điện), cũng như bổ sung thêm dữ liệu tin nhắn giao dịch và mã OTP hợp lệ tiếng Anh có chứa liên kết để giảm tỷ lệ báo nhầm trên các tình huống giao dịch thật.
+    \item \textbf{Đồng bộ hóa tiền xử lý và chuẩn hóa nhãn tầng 2:} Áp dụng thống nhất quy tắc che thực thể nhạy cảm trên tất cả các nguồn dữ liệu trước khi huấn luyện lại; đồng thời tinh chỉnh quy tắc phân định ranh giới giữa thực thể bị mạo danh và ngân hàng nhận tiền, cũng như bổ sung dữ liệu tiếng Anh cho ba nhóm còn thiếu (\texttt{job\_task\_scam}, \texttt{investment}, \texttt{loan\_debt}) để đồng bộ hóa 9 lớp giữa hai ngôn ngữ.
+    \item \textbf{Nâng cấp khả năng giải thích và hiệu chỉnh độ tin cậy:} Bọc \texttt{CalibratedClassifierCV} (Platt scaling hoặc Isotonic regression trên tập kiểm định) để cung cấp xác suất dự đoán tin cậy hơn bên cạnh giá trị \texttt{margin}; đồng thời mở rộng cơ chế giải thích để làm nổi bật cả các cụm ký tự/tên miền độc hại từ nhánh \texttt{char\_tfidf}.
+    \item \textbf{Tinh chỉnh siêu tham số và thử nghiệm mô hình ngôn ngữ nhẹ:} Thực hiện tìm kiếm siêu tham số có kiểm soát (Grid/Random search theo CV khuôn tin) riêng cho tầng 2 thay vì kế thừa nguyên tham số từ tầng 1. Khi mở rộng ra ngoài phạm vi ràng buộc của đồ án môn học, có thể đối chiếu thêm các mô hình biến thể Transformer gọn nhẹ đa ngôn ngữ hoặc chuyên biệt tiếng Việt nhằm xử lý tốt hơn ngữ nghĩa câu dài và các ca giao thoa ngôn ngữ phức tạp.
+    \item \textbf{Tích hợp triển khai thực tế:} Đóng gói pipeline suy luận thành dịch vụ REST API (FastAPI) kết hợp bộ phân tích thông tin người gửi (kiểm tra Brandname, độ tin cậy tên miền và lịch sử liên hệ) để tích hợp vào ứng dụng nhắn tin hoặc tiện ích cảnh báo trên thiết bị di động.
+\end{enumerate}

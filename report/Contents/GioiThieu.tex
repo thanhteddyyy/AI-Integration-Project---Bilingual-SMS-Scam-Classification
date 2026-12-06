@@ -1,17 +1,51 @@
 \section{Giới thiệu}
+
 \subsection{Lý do chọn đề tài}
+Sự bùng nổ của các dịch vụ ngân hàng số, thương mại điện tử và định danh điện tử kéo theo sự gia tăng nhanh chóng của hình thức tấn công lừa đảo qua tin nhắn văn bản (\textit{SMS Phishing} hay \textit{Smishing}). Các khảo sát quy mô lớn trên hệ thống tiếp nhận báo cáo tin nhắn độc hại như bộ dữ liệu IMC25~\cite{agarwal2025_imc} và thống kê 7726~\cite{agarwal2025_7726} cho thấy kẻ gian liên tục thay đổi kịch bản, mạo danh ngân hàng, đơn vị giao vận và cơ quan công quyền để dẫn dụ nạn nhân nhấp vào liên kết giả mạo hoặc tiết lộ mã xác thực OTP. Tại Việt Nam, tình trạng phát tán tin nhắn giả mạo nhà mạng, ngân hàng, thông báo phạt nguội giao thông và tuyển cộng tác viên trực tuyến diễn biến ngày càng phức tạp với thiệt hại tài chính trực tiếp cho người dùng.
+
+Xây dựng bộ lọc tự động cho tin nhắn SMS đối mặt với nhiều thách thức đặc thù: độ dài tin nhắn rất ngắn, nhiều từ viết tắt, lỗi chính tả cố ý để né bộ lọc, và tại Việt Nam thường xuyên xuất hiện đồng thời cả tin có dấu lẫn không dấu hoặc trộn mã tiếng Anh. Hơn nữa, ranh giới giữa ba loại thông điệp rất mong manh: cùng nhắc tới ưu đãi hoặc giao dịch tài chính, một tin có thể là \textbf{tin bình thường} (thông báo giao dịch xác thực hoặc quảng cáo hợp chuẩn \texttt{[QC]} theo Nghị định 91/2020/NĐ-CP~\cite{nd91_2020}), \textbf{tin rác} (quảng cáo thương mại không mong muốn), hoặc \textbf{tin lừa đảo} (chiếm đoạt tài sản).
+
+Tuy nhiên, phần lớn các hệ thống phân loại truyền thống chỉ giải quyết bài toán nhị phân (\textit{spam} / \textit{ham}), dẫn đến hai khoảng trống rõ rệt: (1) chưa tách bạch giữa quảng cáo gây phiền nhiễu và lừa đảo nguy hiểm; (2) thiếu bộ dữ liệu và mô hình chuẩn hóa \textbf{song ngữ Việt--Anh} có khả năng đi sâu nhận diện cụ thể loại hình lừa đảo để đưa ra khuyến nghị phòng tránh phù hợp~\cite{salman2022}. Đây là động lực để nhóm thực hiện đề tài \textit{``Phân loại tin nhắn SMS lừa đảo song ngữ''} theo định hướng học có giám sát hai tầng, toàn bộ mô hình được tự huấn luyện từ đầu trên dữ liệu đã chuẩn hóa và chống rò rỉ.
 
 \subsection{Mục tiêu đề tài}
+
 \subsubsection{Mục tiêu tổng quát}
+Xây dựng hoàn chỉnh một hệ thống phân loại tin nhắn văn bản song ngữ Việt--Anh theo kiến trúc hai tầng, tự huấn luyện hoàn toàn từ đầu trên dữ liệu của đồ án (không sử dụng API bên ngoài, không dùng mô hình tiền huấn luyện sẵn hay dữ liệu do mô hình ngôn ngữ lớn sinh ra). Với đầu vào là một tin nhắn tiếng Việt hoặc tiếng Anh, hệ thống xác định tin đó là \textit{bình thường} (\texttt{legitimate}), \textit{tin rác} (\texttt{spam}) hay \textit{lừa đảo} (\texttt{scam}); nếu là lừa đảo, hệ thống tiếp tục phân loại cụ thể thủ đoạn lừa đảo kèm lời khuyên phòng tránh, các từ đặc trưng lý giải quyết định, độ chênh lệch điểm tin cậy và cảnh báo rủi ro bằng luật.
 
 \subsubsection{Mục tiêu cụ thể về kỹ thuật}
+Để hiện thực hóa mục tiêu tổng quát và đáp ứng chuẩn mực nghiên cứu thực nghiệm, đề tài đặt ra năm mục tiêu kỹ thuật cụ thể:
+\begin{enumerate}
+    \item \textbf{Chuẩn hóa dữ liệu và chống rò rỉ:} Tích hợp 6 nguồn dữ liệu tiếng Việt và tiếng Anh theo một bộ định nghĩa nhãn thống nhất; rà soát lại nhãn sai; xử lý trùng lặp mờ và chia tách dữ liệu \textit{theo khuôn tin} (template family) nhằm triệt tiêu rò rỉ giữa huấn luyện và kiểm thử; bổ sung dữ liệu tin nhắn thật thu thập từ báo chí Việt Nam (được người duyệt 100\%) để đánh giá thực tế.
+    \item \textbf{Hiện thực và đối chiếu ba phương pháp:} Tự cài đặt và so sánh công bằng ba trường phái mô hình gồm \textit{Multinomial Naive Bayes}, \textit{Linear SVM} (sử dụng thư viện \texttt{scikit-learn}~\cite{pedregosa2011}) và mạng học sâu \textit{CharCNN} tự xây dựng bằng \texttt{PyTorch}~\cite{paszke2019}.
+    \item \textbf{Hoàn thiện pipeline hai tầng song ngữ:} Xây dựng trọn vẹn chuỗi xử lý gồm tiền xử lý che thông tin nhạy cảm, bộ nhận diện ngôn ngữ \texttt{vi/en} (hỗ trợ cả tiếng Việt không dấu), bộ phân loại tầng 1 song ngữ 3 lớp, bộ phân loại tầng 2 tiếng Việt (9 loại lừa đảo) và tầng 2 tiếng Anh (6 loại lừa đảo).
+    \item \textbf{Đánh giá bằng các độ đo phù hợp dữ liệu lệch lớp:} Áp dụng bộ quy chuẩn $F_2$ (ưu tiên độ phủ lớp \texttt{scam}), $\text{Macro-}F_1$, hệ số tương quan MCC, tỷ lệ báo nhầm (FPR), kiểm định chéo 5 lượt theo khuôn tin (\textit{StratifiedGroupKFold}), khoảng tin cậy Wilson 95\% và đánh giá trên các tập kiểm thử ngoài miền độc lập.
+    \item \textbf{Đóng gói và xây dựng demo trực quan:} Đóng gói bộ mô hình gọn nhẹ chạy trên CPU (không cần GPU khi suy luận) và xây dựng giao diện web Gradio thân thiện, minh bạch điểm số, từ giải thích và cảnh báo an toàn cho người dùng.
+\end{enumerate}
 
 \subsection{Phạm vi đề tài}
+
 \subsubsection{Phạm vi dữ liệu}
+Đề tài tổng hợp dữ liệu từ 6 nguồn: \textit{SpamScam} (tập chính tiếng Việt, nhãn v3 đã rà tay), \textit{vie-spam-sms} (tin nhắn người dùng thật tại Việt Nam, tách riêng phần phát triển và phần giữ lại làm kiểm thử ngoài miền), dữ liệu \textit{crawl báo chí Việt Nam} qua 3 đợt (duyệt tay 100\%), \textit{IMC25} (tập chính tiếng Anh cho cả tầng 1 và tầng 2), \textit{SMS Phishing Dataset} (bổ sung tin bình thường và tin rác tiếng Anh), và \textit{SmishX} (dùng làm tập kiểm thử ngoài miền độc lập cho tiếng Anh).
+
+Hệ thống chỉ phân tích \textbf{nội dung văn bản} của tin nhắn, không sử dụng siêu dữ liệu ngoài văn bản như số điện thoại người gửi, thời gian gửi hay ảnh chụp màn hình. Quy mô dữ liệu đã chốt gồm:
+\begin{itemize}
+    \item \textbf{Tầng 1 song ngữ:} $13.018$ tin huấn luyện, $3.886$ tin kiểm định (\textit{validation}), $3.394$ tin kiểm thử (\textit{test}) và $3.917$ tin ngoài miền (\textit{external}).
+    \item \textbf{Tầng 2 tiếng Việt (9 lớp):} $438$ tin huấn luyện ($282$ khuôn), $86$ tin kiểm định, $84$ tin kiểm thử và $9$ tin thật crawl đợt 3.
+    \item \textbf{Tầng 2 tiếng Anh (6 lớp):} $10.158$ tin huấn luyện, $1.792$ tin kiểm định, $110$ tin kiểm thử vàng rà tay (cùng $1.773$ tin kiểm thử nhiễu đối chứng) và $142$ tin ngoài miền từ SmishX đã rà tay.
+\end{itemize}
 
 \subsubsection{Phạm vi công nghệ và thuật toán}
+Mã nguồn phát triển trên Python 3.11/3.12 với các thư viện chính gồm \texttt{scikit-learn} (phiên bản 1.9.1), \texttt{PyTorch} (tự xây dựng mạng CharCNN), \texttt{pandas}, \texttt{numpy} và \texttt{Gradio} cho giao diện minh họa. Quá trình huấn luyện đối chứng CharCNN sử dụng GPU T4 trên Google Colab, trong khi mô hình chốt cuối cùng (Linear SVM và Naive Bayes) chạy suy luận hoàn toàn trên CPU cục bộ. Đồ án tuân thủ nghiêm ngặt ràng buộc học thuật: không gọi API thương mại, không nạp trọng số mô hình ngôn ngữ tiền huấn luyện (như BERT/PhoBERT hay LLM) và không đưa dữ liệu tổng hợp từ LLM vào tập huấn luyện.
 
 \subsubsection{Phạm vi ứng dụng}
+Sản phẩm dừng ở mức \textbf{nguyên mẫu nghiên cứu (prototype)} kèm ứng dụng web demo cục bộ phục vụ kiểm thử và trình diễn tính năng phân loại, giải thích đặc trưng và cảnh báo. Hệ thống chưa triển khai thành dịch vụ viễn thông thời gian thực hay ứng dụng di động, và không giải quyết bài toán xác thực danh tính người gửi (do đó các tin lừa đảo mượn tiền bằng tài khoản bị chiếm quyền có nội dung giống hệt tin nhắn người thân chỉ được hỗ trợ bằng luật cảnh báo phụ, không thay đổi nhãn phân loại).
 
 \subsection{Cấu trúc báo cáo}
-
+Ngoài phần mở đầu, danh mục tài liệu tham khảo và phụ lục, nội dung chính của báo cáo được tổ chức thành năm chương:
+\begin{itemize}
+    \item \textbf{Chương 1 -- Giới thiệu:} Trình bày bối cảnh thực tiễn, lý do chọn đề tài, mục tiêu, phạm vi dữ liệu/công nghệ và bố cục báo cáo.
+    \item \textbf{Chương 2 -- Cơ sở lý thuyết:} Hệ thống hóa chuẩn định nghĩa ham/spam/scam, bài toán hai tầng, kỹ thuật tiền xử lý và che thông tin trong NLP, lý thuyết TF-IDF, Naive Bayes, Linear SVM, CharCNN và các công trình nghiên cứu liên quan.
+    \item \textbf{Chương 3 -- Giải pháp và hiện thực:} Mô tả chi tiết nguồn dữ liệu, quy trình gán nhãn, chống rò rỉ theo khuôn tin, thiết kế mô hình hai tầng, cài đặt thuật toán và phần ghép nối hệ thống cùng giao diện demo.
+    \item \textbf{Chương 4 -- Kết quả và đánh giá:} Thiết lập quy chuẩn các độ đo ($F_1$, $F_2$, Macro-$F_1$, MCC, Wilson CI), trình bày kết quả bộ nhận diện ngôn ngữ, tầng 1, tầng 2 tiếng Việt, tầng 2 tiếng Anh, đánh giá toàn chuỗi và phân tích lỗi chuyên sâu.
+    \item \textbf{Chương 5 -- Tổng kết:} Đối chiếu kết quả đạt được với mục tiêu đề ra, tổng hợp các hạn chế còn tồn tại và đề xuất hướng phát triển tiếp theo.
+\end{itemize}

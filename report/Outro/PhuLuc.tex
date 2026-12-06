@@ -1,2 +1,63 @@
 \section{Phụ lục}
 
+\subsection{Danh mục từ viết tắt}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Từ viết tắt} & \textbf{Nghĩa đầy đủ} \\
+\midrule
+SMS & Short Message Service (Dịch vụ tin nhắn ngắn) \\
+OTP & One-Time Password (Mật khẩu dùng một lần) \\
+NLP & Natural Language Processing (Xử lý ngôn ngữ tự nhiên) \\
+TF-IDF & Term Frequency -- Inverse Document Frequency \\
+NB & Naive Bayes (cụ thể là Multinomial Naive Bayes) \\
+SVM & Support Vector Machine (Máy vector hỗ trợ) \\
+CharCNN & Character-level Convolutional Neural Network \\
+FPR & False Positive Rate (Tỷ lệ báo nhầm) \\
+MCC & Matthews Correlation Coefficient (Hệ số tương quan Matthews) \\
+CV & Cross-Validation (Kiểm định chéo) \\
+LSH & Locality-Sensitive Hashing (Băm nhạy cục bộ) \\
+OCR & Optical Character Recognition (Nhận dạng ký tự quang học) \\
+PII & Personally Identifiable Information (Thông tin định danh cá nhân) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Tổng hợp siêu tham số các mô hình chính thức}
+Bảng~\ref{tab:appendix_hparams} liệt kê các siêu tham số cốt lõi cố định trong \texttt{configs/bilingual.yaml}, \texttt{configs/tier2\_vietnamese.yaml} và \texttt{configs/tier2\_english.yaml}.
+
+\begin{table}[h!]
+\centering
+\caption{Siêu tham số các mô hình ở Tầng 1 và Tầng 2}
+\label{tab:appendix_hparams}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l l l}
+\toprule
+\textbf{Mô hình} & \textbf{Tầng 1 Song ngữ} & \textbf{Tầng 2 Tiếng Việt (9 lớp)} & \textbf{Tầng 2 Tiếng Anh (6 lớp)} \\
+\midrule
+\textbf{Naive Bayes} & Word 1--2, max 150k, $\alpha=0,1$ & Word 1--2, max 60k, $\alpha=0,5$ & Word 1--2, max 120k, $\alpha=0,5$ \\
+ & \texttt{sublinear\_tf=True}, \texttt{fit\_prior=False} & \texttt{sublinear\_tf=True}, \texttt{fit\_prior=False} & \texttt{sublinear\_tf=True}, \texttt{fit\_prior=False} \\
+\midrule
+\textbf{Linear SVM} & Word 1--2 (150k) + \texttt{char\_wb} 3--5 (200k) & Word 1--2 (60k) + \texttt{char\_wb} 3--5 (100k) & Word 1--2 (120k) + \texttt{char\_wb} 3--5 (180k) \\
+ & $C=1,0$, \texttt{class\_weight="balanced"} & $C=1,0$, \texttt{class\_weight="balanced"} & $C=1,0$, \texttt{class\_weight="balanced"} \\
+\midrule
+\textbf{CharCNN} & $L=256$, $V \le 512$, emb 64, ch 128 & $L=256$, $V \le 512$, emb 64, ch 128 & $L=256$, $V \le 512$, emb 64, ch 128 \\
+ & kernels $\{3,4,5,7\}$, drop $0,35$, lr $10^{-3}$ & kernels $\{3,4,5,7\}$, drop $0,35$, lr $10^{-3}$ & kernels $\{3,4,5,7\}$, drop $0,35$, lr $10^{-3}$ \\
+ & batch 64, ep 30 (min 5, pat 5) & batch 32, ep 60 (min 5, pat 8) & batch 64, ep 25 (min 3, pat 4) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Hướng dẫn chạy lại thực nghiệm và giao diện demo}
+\begin{itemize}
+    \item \textbf{Chạy kiểm thử đơn vị (39 test):} \texttt{py -3.11 -m pytest -q} (với \texttt{PYTHONPATH=src}).
+    \item \textbf{Huấn luyện Tầng 1 và Tầng 2 trên Google Colab:} Sử dụng sổ tay \texttt{notebooks/colab\_tier1\_tier2.ipynb} (Tầng 1 + Tầng 2 VI) và \texttt{notebooks/colab\_tier2\_en.ipynb} (Tầng 2 EN).
+    \item \textbf{Khởi chạy giao diện web demo Gradio (chỉ dùng CPU):}
+\end{itemize}
+\begin{verbatim}
+demo\demo_bundle\.venv\Scripts\python.exe demo\app.py
+\end{verbatim}

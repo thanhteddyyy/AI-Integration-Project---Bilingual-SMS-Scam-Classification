@@ -1,52 +1,281 @@
 \section{Cơ sở lý thuyết}
+Chương này trình bày nền tảng học thuật, định nghĩa chuẩn hóa bài toán phân loại tin nhắn lừa đảo song ngữ hai tầng, các kỹ thuật tiền xử lý và trích xuất đặc trưng trong xử lý ngôn ngữ tự nhiên (NLP), cơ sở toán học của ba mô hình phân loại đối trọng (Naive Bayes, Support Vector Machine, CharCNN) cùng các công trình nghiên cứu liên quan.
+
 \subsection{Bài toán phân loại tin nhắn lừa đảo}
+
 \subsubsection{Định nghĩa tin nhắn thường, tin rác và tin lừa đảo}
+Trong bài toán phân loại tin nhắn văn bản có giám sát, với đầu vào là một chuỗi văn bản $x$, mô hình cần ánh xạ sang nhãn mục tiêu $y \in \mathcal{Y}$. Phần lớn các bộ lọc truyền thống chỉ chia nhị phân (\textit{spam} và \textit{ham}), dẫn đến việc gộp chung tin nhắn quảng cáo phiền nhiễu với tin nhắn tấn công lừa đảo (\textit{smishing}). Dựa trên khuyến nghị viễn thông quốc tế ITU-T X.1240/X.1242~\cite{itut_x1240}, nghiên cứu phân loại SMS của Almeida và cộng sự~\cite{almeida2011}, khung phân loại GSMA của Delany và cộng sự~\cite{delany2012}, cũng như quy định pháp lý Việt Nam tại Nghị định 91/2020/NĐ-CP~\cite{nd91_2020}, đồ án phân tách không gian nhãn tầng 1 thành ba lớp rành mạch ($\mathcal{Y}_1 = \{\texttt{legitimate}, \texttt{spam}, \texttt{scam}\}$):
+
+\begin{itemize}
+    \item \textbf{Tin nhắn bình thường (\texttt{legitimate} / \textit{Ham}):} Là các thông điệp minh bạch, có sự đồng thuận trước (\textit{opt-in}) của người nhận hoặc phục vụ giao tiếp cá nhân tự nhiên, không chứa yếu tố lừa dối hay gây hại. Nhóm này gồm ba tiểu loại: (1) giao tiếp cá nhân giữa người thân, bạn bè (\textit{P2P}); (2) thông báo giao dịch/hệ thống xác thực (\textit{A2P}) như mã OTP, biến động số dư, trạng thái đơn hàng từ Brandname chính chủ mà \textbf{không} đính kèm liên kết lạ yêu cầu đăng nhập lại; và (3) tin nhắn quảng cáo hợp chuẩn tuân thủ Nghị định 91/2020/NĐ-CP (có tiền tố \texttt{[QC]} hoặc \texttt{(QC)} kèm cú pháp từ chối nhận tin hợp lệ như \texttt{TC gui xxxx}).
+    \item \textbf{Tin nhắn rác (\texttt{spam}):} Là các thông điệp phát tán hàng loạt không mong muốn (\textit{unsolicited bulk messaging}) nhằm mục đích tiếp thị thương mại hoặc bẫy cước dịch vụ viễn thông giá trị gia tăng (VAS), nhưng \textbf{không} nhằm đánh cắp thông tin định danh (OTP, mật khẩu, CCCD), chiếm đoạt tài khoản ngân hàng hay phát tán mã độc. Ví dụ điển hình gồm tin rao bán bất động sản, sim số đẹp từ SIM rác thiếu nhãn \texttt{[QC]}, tin chuỗi phát tán hàng loạt và bẫy cước gọi/nhắn đầu số \texttt{1900}/\texttt{8xxx} (\textit{Premium Rate Fraud})~\cite{delany2012}.
+    \item \textbf{Tin nhắn lừa đảo (\texttt{scam} / \textit{Smishing}):} Là hình thức tấn công kỹ thuật xã hội (\textit{social engineering})~\cite{goel2018} sử dụng kịch bản giả mạo có chủ đích, đánh vào tâm lý sợ hãi/khẩn cấp hoặc lòng tham để điều hướng nạn nhân thực hiện hành vi nhằm chiếm đoạt tài sản, đánh cắp thông tin nhạy cảm hoặc cài đặt phần mềm độc hại. Theo Rahman và cộng sự~\cite{rahman2022}, hành vi mục tiêu của tin nhắn smishing tập trung vào ba cơ chế: \textbf{CLICK} (nhấp liên kết giả mạo hoặc tải tệp \texttt{.apk}), \textbf{REPLY} (gửi lại mã OTP/thông tin cá nhân) và \textbf{CALL/ADD} (gọi điện hoặc kết bạn qua Zalo/Telegram với kẻ gian).
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Ma trận đặc trưng phân biệt ba lớp tin nhắn ở tầng 1 (tổng hợp theo~\cite{delany2012,rahman2022,nd91_2020})}
+\label{tab:signal_matrix}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}lXXX}
+\toprule
+Nhóm tín hiệu & Tin bình thường (Ham) & Tin rác (Spam) & Tin lừa đảo (Scam) \\
+\midrule
+Định danh gửi & Số cá nhân quen hoặc Brandname chính chủ. & SIM rác 10 số, đầu số dịch vụ (\texttt{1900}, \texttt{8xxx}). & Brandname giả (BTS giả), SIM rác, số quốc tế. \\
+Đòn bẩy tâm lý & Trung tính, đúng ngữ cảnh giao dịch. & Hấp dẫn thương mại (giảm giá, ưu đãi) hoặc tò mò nhẹ. & Sợ hãi/khẩn cấp (khóa TK, phạt nguội) hoặc lòng tham (việc nhẹ, trúng thưởng). \\
+Hành động mục tiêu & Đọc thông báo hoặc xác nhận nội bộ an toàn. & Xem quảng cáo, nhắn/gọi đầu số tính cước VAS. & CLICK (link giả, tệp \texttt{.apk}), REPLY (OTP), CALL/ADD (Zalo/Telegram). \\
+Liên kết (URL) & Không có link hoặc tên miền chính thức cấp 1. & Ít gặp; nếu có là trang giới thiệu sản phẩm. & Link rút gọn, tên miền lạ (\texttt{.xyz}, \texttt{.top}), nhái thương hiệu. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsubsection{Các loại hình lừa đảo qua tin nhắn}
+Khi một tin nhắn đã được xác định là lừa đảo (\texttt{scam}), người dùng cần biết cụ thể thủ đoạn đang nhắm vào mình để có biện pháp phòng tránh phù hợp (chẳng hạn không nhập OTP với giả mạo ngân hàng, không tải ứng dụng lạ với giả mạo cơ quan nhà nước, hay gọi điện xác minh trực tiếp với giả danh người thân). Dựa trên hệ thống phân loại của IMC25~\cite{agarwal2025_imc} và báo cáo 7726~\cite{agarwal2025_7726}, đồ án hệ thống hóa các loại hình lừa đảo thành 4 nhóm gốc và ánh xạ xuống danh sách lớp chi tiết ở tầng 2:
+
+\begin{enumerate}
+    \item \textbf{Nhóm 3.1 -- Giả mạo tổ chức và thương hiệu (\textit{Brand \& Authority Spoofing}):} Kẻ gian mạo danh ngân hàng, ví điện tử (\texttt{banking\_finance}), cơ quan công quyền, điện lực, nhà mạng viễn thông (\texttt{gov\_utility\_services}), hoặc đơn vị vận chuyển (\texttt{delivery\_logistics}) để tạo tình huống khẩn cấp như khóa tài khoản, phạt nguội giao thông, cập nhật sinh trắc học hoặc đơn hàng thất lạc.
+    \item \textbf{Nhóm 3.2 -- Lừa đảo tài chính và việc làm ảo (\textit{Financial \& Task Scams}):} Lợi dụng nhu cầu kiếm thêm thu nhập hoặc vay vốn nhanh qua các kịch bản tuyển cộng tác viên làm nhiệm vụ (\texttt{job\_task\_scam}), mời đầu tư tiền ảo/chứng khoán cam kết lợi nhuận cao (\texttt{investment}), hoặc cho vay giải ngân nhanh bắt đóng phí bảo hiểm/đòi nợ đe dọa (\texttt{loan\_debt}).
+    \item \textbf{Nhóm 3.3 -- Lừa đảo trúng thưởng và quà tặng giả (\textit{Prize / Lottery Scams}):} Thông báo trúng thưởng tài sản giá trị lớn, yêu cầu truy cập liên kết khai báo tài khoản hoặc nộp trước phí hồ sơ/thuế (\texttt{prize\_lottery}).
+    \item \textbf{Nhóm Mở rộng (cá nhân và thủ đoạn khác):} Bao gồm thủ đoạn giả danh người thân/người quen hỏi vay tiền hoặc báo đổi số điện thoại (\texttt{social\_impersonation}) và các thủ đoạn còn lại như giả mạo tài khoản dịch vụ số, chợ trực tuyến hay phát tán mã độc (\texttt{other\_scam}).
+\end{enumerate}
+
+Nguyên tắc gán nhãn nhất quán ở tầng 2 là \textbf{ưu tiên thực thể bị mạo danh (người gửi giả danh ai)} thay vì ngân hàng hay kênh nhận tiền được nhắc ở cuối tin nhắn. Tiếng Việt sử dụng đầy đủ 9 lớp chi tiết kể trên, trong khi tiếng Anh sử dụng 6 lớp (gộp hoặc đưa các mẫu việc làm/đầu tư rất hiếm trong bộ IMC25 vào \texttt{other\_scam}).
 
 \subsubsection{Bài toán phân loại hai tầng}
+Thay vì xây dựng một bộ phân loại phẳng duy nhất với hàng chục nhãn kết hợp, hệ thống tổ chức bài toán theo kiến trúc \textbf{phân cấp hai tầng (cascaded two-tier classification)}:
+\begin{itemize}
+    \item \textbf{Tầng 1 (Sàng lọc song ngữ 3 lớp):} Hợp nhất toàn bộ dữ liệu tiếng Việt và tiếng Anh để phân loại $\texttt{legitimate} / \texttt{spam} / \texttt{scam}$. Cách gộp này tận dụng quy mô mẫu lớn ở cả hai ngôn ngữ cho bài toán phát hiện rủi ro cốt lõi và tránh lan truyền lỗi từ bộ nhận diện ngôn ngữ lên tầng sàng lọc đầu tiên.
+    \item \textbf{Tầng 2 (Phân loại chi tiết theo ngôn ngữ):} Chỉ kích hoạt khi đầu ra tầng 1 là \texttt{scam}. Bộ định tuyến ngôn ngữ (\textit{Language Identification}) chuyển tin nhắn tới mô hình tầng 2 tiếng Việt (9 lớp) hoặc tầng 2 tiếng Anh (6 lớp). Thiết kế này giải quyết triệt để thực tế là bộ nhãn loại hình lừa đảo phụ thuộc vào bối cảnh từng quốc gia và nguồn dữ liệu sẵn có, cho phép cập nhật hoặc mở rộng riêng từng ngôn ngữ mà không ảnh hưởng đến tầng 1.
+\end{itemize}
 
 \subsection{Xử lý ngôn ngữ tự nhiên (NLP)}
+
 \subsubsection{Định nghĩa}
+Xử lý ngôn ngữ tự nhiên (\textit{Natural Language Processing -- NLP}) là lĩnh vực giao thoa giữa trí tuệ nhân tạo và ngôn ngữ học tính toán, giúp máy tính biểu diễn, phân tích và suy luận trên văn bản ngôn ngữ tự nhiên. Trong bài toán phân loại văn bản, một bộ dữ liệu gồm tập các \textit{văn bản} (\textit{documents} -- mỗi tin nhắn SMS là một văn bản) hợp thành một \textit{kho văn bản} (\textit{corpus}). Từ kho văn bản huấn luyện, hệ thống tách thành các đơn vị nhỏ hơn gọi là \textit{token} (từ, cụm từ hoặc chuỗi ký tự) để xây dựng \textit{bộ từ vựng} (\textit{vocabulary}). Chuỗi $n$ đơn vị liên tiếp được gọi là một \textit{$n$-gram}.
 
 \subsubsection{Tiền xử lý văn bản}
+Khác với các bài toán phân tích chủ đề thông thường (thường xóa bỏ dấu câu, chữ số và từ dừng), tin nhắn lừa đảo chứa nhiều tín hiệu quan trọng nằm ngay ở cấu trúc ký tự, dấu câu và đường dẫn URL. Vì vậy, quy trình tiền xử lý của đồ án thực hiện theo hai nguyên tắc: bảo toàn tín hiệu phân biệt và ẩn danh hóa có kiểm soát:
+
+\begin{enumerate}
+    \item \textbf{Chuẩn hóa định dạng văn bản:} Chuyển toàn bộ chuỗi về chuẩn Unicode NFC (tránh tách rời tổ hợp dấu tiếng Việt khiến cùng một từ có biểu diễn byte khác nhau), giải mã thực thể HTML (\texttt{\&amp;}, \texttt{\&nbsp;}) và chuẩn hóa khoảng trắng thừa, đồng thời \textbf{giữ nguyên dấu câu và đường dẫn URL} vì tên miền lạ (như \texttt{vcb-xacminh.top}) là chỉ dấu mạnh phân biệt với tên miền chính thống (\texttt{vietcombank.com.vn}).
+    \item \textbf{Che thông tin nhạy cảm (\textit{Masking / Pseudonymization}):} Các thực thể biến thiên theo từng nạn nhân hoặc từng lần phát tán như số tiền, số điện thoại, số tài khoản, ngày giờ và tên người được thay thế bằng các thẻ giữ chỗ (\textit{placeholders}): \texttt{[MONEY]}, \texttt{[NUMBER]}, \texttt{[DATE]}, \texttt{[TIME]}, \texttt{[NAME]} đối với tiếng Việt và \texttt{<URL>}, \texttt{<PHONE>}, \texttt{<EMAIL>}, \texttt{<DATE\_TIME>}, \texttt{<NUMBER>} đối với tiếng Anh.
+\end{enumerate}
+
+Việc che thông tin dựa trên ba cơ sở khoa học vững chắc: (1) bảo vệ quyền riêng tư khi thu thập tin nhắn thật từ báo chí~\cite{lison2021}; (2) đồng bộ định dạng giữa các nguồn dữ liệu để ngăn mô hình học các \textit{lối tắt} (\textit{shortcut learning}) gắn với nguồn dữ liệu thay vì bản chất lừa đảo~\cite{geirhos2020}; và (3) ép mô hình tập trung vào cấu trúc kịch bản thay vì ghi nhớ một con số cụ thể. Các nghiên cứu về ẩn danh hóa văn bản chuyên ngành cũng chứng minh việc che thực thể hầu như không làm suy giảm độ chính xác trên các bộ phân loại tuyến tính đơn giản~\cite{vakili2022}.
 
 \subsubsection{Đặc điểm tin nhắn tiếng Việt và tiếng Anh}
+Tin nhắn SMS có độ dài rất ngắn (thường dưới 160--256 ký tự), văn phong cô đọng, nhiều viết tắt và mang đặc thù riêng của từng ngôn ngữ:
+\begin{itemize}
+    \item \textbf{Tiếng Việt:} Có sự tồn tại song song của tin nhắn \textit{có dấu} và \textit{không dấu} (ví dụ \textit{``Tai khoan bi khoa''}), nhiều biến thể teencode, tiếng lóng và ký tự đặc biệt \texttt{đ/Đ} (thường bị bỏ sót bởi chuẩn tách dấu ASCII mặc định nếu không xử lý riêng). Ngoài ra, kẻ gian thường cố tình chèn số hoặc ký tự lạ vào tên thương hiệu để né bộ lọc từ khóa (như \texttt{techcom6ank}, \texttt{M0BlF0NE}).
+    \item \textbf{Tiếng Anh:} Không có dấu thanh, nhưng đa dạng về biến thể viết tắt SMS (\textit{ur}, \textit{msg}, \textit{txt}), định dạng tin nhắn dịch vụ quốc tế (chuyển tiếp email-sang-SMS) và cấu trúc mạo danh bưu chính/ngân hàng đa quốc gia.
+    \item \textbf{Hiện tượng trộn mã song ngữ:} Nhiều tin nhắn tại Việt Nam xen lẫn thuật ngữ tiếng Anh (OTP, Account, Verify, Grab, Apple ID), đòi hỏi bộ nhận diện ngôn ngữ và tầng phân loại phải xử lý tốt trên cả chuỗi ký tự lẫn từ vựng liên ngôn ngữ.
+\end{itemize}
 
 \subsubsection{Trích xuất đặc trưng: TF-IDF với n-gram từ và n-gram ký tự}
+Các thuật toán học máy cổ điển không làm việc trực tiếp trên chuỗi ký tự thô mà cần biểu diễn dưới dạng vector số trong không gian đặc trưng. Đồ án sử dụng trọng số \textbf{TF-IDF} (\textit{Term Frequency--Inverse Document Frequency}) kết hợp chuẩn hóa $L_2$. Với mỗi mục từ $t$ trong văn bản $d$ thuộc kho văn bản $D$ có $N = |D|$ văn bản, tần suất dưới tuyến tính (\textit{sublinear TF}) và nghịch đảo tần suất văn bản (\textit{IDF}) được tính như sau:
+\begin{equation}
+\text{tf}_{\text{sub}}(t, d) =
+\begin{cases}
+1 + \ln \text{tf}(t, d), & \text{nếu } \text{tf}(t, d) > 0, \\
+0, & \text{ngược lại},
+\end{cases}
+\qquad
+\text{idf}(t, D) = \ln \frac{1 + N}{1 + \text{df}(t, D)} + 1,
+\end{equation}
+trong đó $\text{tf}(t, d)$ là số lần $t$ xuất hiện trong $d$ và $\text{df}(t, D)$ là số văn bản chứa $t$. Trọng số chuẩn hóa cuối cùng là:
+\begin{equation}
+\text{tfidf}(t, d, D) = \frac{\text{tf}_{\text{sub}}(t, d) \cdot \text{idf}(t, D)}{\sqrt{\sum_{t' \in d} \left(\text{tf}_{\text{sub}}(t', d) \cdot \text{idf}(t', D)\right)^2}}.
+\end{equation}
+Việc dùng $\text{tf}_{\text{sub}}$ giúp giảm ảnh hưởng quá mức của một từ bị lặp nhiều lần trong cùng một tin nhắn ngắn, còn chuẩn hóa $L_2$ đưa các tin nhắn có độ dài khác nhau về cùng chuẩn đơn vị.
+
+Để khắc phục hạn chế của từ vựng rời rạc, bộ đặc trưng của Linear SVM ghép song song (\texttt{FeatureUnion}) hai góc nhìn:
+\begin{itemize}
+    \item \textbf{Word $n$-gram ($n \in \{1, 2\}$):} Nắm bắt ngữ nghĩa ở mức từ và cụm hai từ (ví dụ \textit{``nộp phạt''}, \textit{``tài khoản''}, \textit{``verify now''}), đồng thời giúp giải thích quyết định mô hình cho người dùng cuối.
+    \item \textbf{Character $n$-gram trong biên từ (\texttt{char\_wb}, $n \in [3, 5]$):} Trích xuất mọi chuỗi con 3 đến 5 ký tự bên trong ranh giới từng từ (có đệm khoảng trắng ở hai đầu từ). Đặc trưng này đóng vai trò then chốt khi xử lý tiếng Việt không dấu, từ ghép bị biến dạng (\texttt{techcom6ank} vẫn chia sẻ cụm \texttt{techc}, \texttt{echco} với \texttt{techcombank}) và hậu tố tên miền độc hại (\texttt{.top}, \texttt{.xyz}, \texttt{-xacminh}).
+\end{itemize}
 
 \subsection{Naive Bayes}
+
 \subsubsection{Định nghĩa}
+Naive Bayes là họ mô hình phân loại xác suất sinh (\textit{generative probabilistic classifier}) dựa trên định lý Bayes, giả định các đặc trưng đầu vào độc lập có điều kiện với nhau khi biết trước nhãn lớp~\cite{mccallum1998}. Dù đơn giản, Naive Bayes rất nhanh khi huấn luyện và là mô hình chuẩn mực kinh điển trong bài toán lọc thư rác và tin nhắn rác.
 
 \subsubsection{Định lý Bayes}
+Cho văn bản biểu diễn bởi vector đặc trưng $\mathbf{x} = (x_1, x_2, \dots, x_V)$ trên bộ từ vựng kích thước $V$ và tập nhãn lớp $\mathcal{C}$. Theo định lý Bayes, xác suất hậu nghiệm của lớp $c \in \mathcal{C}$ khi quan sát $\mathbf{x}$ là:
+\begin{equation}
+P(y = c \mid \mathbf{x}) = \frac{P(y = c) \, P(\mathbf{x} \mid y = c)}{P(\mathbf{x})}.
+\end{equation}
+Vì mẫu số $P(\mathbf{x})$ là hằng số đối với mọi lớp $c$, quy tắc quyết định \textit{Maximum A Posteriori} (MAP) chọn lớp tối đa hóa tử số:
+\begin{equation}
+\hat{y} = \arg\max_{c \in \mathcal{C}} P(y = c) \, P(\mathbf{x} \mid y = c).
+\end{equation}
 
 \subsubsection{Giả định ``ngây thơ''}
+Việc ước lượng trực tiếp phân phối đồng thời $P(x_1, x_2, \dots, x_V \mid y = c)$ là bất khả thi khi $V$ lên tới hàng chục nghìn chiều. Naive Bayes đưa ra giả định ``ngây thơ'' rằng các đặc trưng $x_j$ độc lập có điều kiện với nhau khi đã biết nhãn $y = c$:
+\begin{equation}
+P(\mathbf{x} \mid y = c) = \prod_{j=1}^{V} P(x_j \mid y = c).
+\end{equation}
+Để tránh hiện tượng tràn số dưới (\textit{numerical underflow}) khi nhân nhiều xác suất nhỏ, phép tính được chuyển sang không gian logarit:
+\begin{equation}
+\hat{y} = \arg\max_{c \in \mathcal{C}} \left[ \ln P(y = c) + \sum_{j=1}^{V} \ln P(x_j \mid y = c) \right].
+\end{equation}
 
 \subsubsection{Multinomial Naive Bayes}
+Đối với dữ liệu văn bản, biến thể Multinomial Naive Bayes (MNB) mô hình hóa văn bản như một phân phối đa thức trên các trọng số TF-IDF (hoặc tần suất) của từng từ/n-gram. Xác suất có điều kiện của đặc trưng $j$ thuộc lớp $c$ được ước lượng kèm làm trơn Laplace/Lidstone với tham số $\alpha > 0$ nhằm tránh xác suất bằng $0$ khi gặp từ chưa xuất hiện ở lớp $c$:
+\begin{equation}
+\hat{\theta}_{c, j} = \frac{\sum_{i : y_i = c} x_{i, j} + \alpha}{\sum_{i : y_i = c} \sum_{k=1}^{V} x_{i, k} + \alpha V}.
+\end{equation}
+Khi tập huấn luyện mất cân bằng số lượng mẫu giữa các lớp, việc sử dụng xác suất tiên nghiệm thực nghiệm $P(y = c) = N_c / N$ dễ làm mô hình thiên vị lớp đa số. Trong đồ án, thiết lập \texttt{fit\_prior=False} đặt tiên nghiệm đồng đều $P(y = c) = 1 / |\mathcal{C}|$, đóng vai trò tương đương cơ chế cân bằng trọng số lớp.
 
 \subsubsection{Ưu điểm}
+\begin{itemize}
+    \item Thời gian huấn luyện và suy luận cực nhanh (độ phức tạp tuyến tính theo số đặc trưng khác không), ít tốn bộ nhớ.
+    \item Xuất ra phân phối xác suất trực tiếp, ổn định trên các tập văn bản có từ vựng rõ ràng.
+\end{itemize}
 
 \subsubsection{Nhược điểm}
+\begin{itemize}
+    \item Giả định độc lập có điều kiện thường bị vi phạm trong ngôn ngữ tự nhiên (các từ trong cụm từ có phụ thuộc mạnh).
+    \item Khi chỉ dùng word $n$-gram trên dữ liệu song ngữ, phân bố từ vựng của ngôn ngữ chiếm số lượng lớn (tiếng Anh) dễ lấn át ngôn ngữ ít mẫu hơn, đồng thời kém nhạy trước biến thể chính tả hoặc tên miền lạ chưa từng xuất hiện.
+\end{itemize}
 
 \subsection{Support Vector Machine (SVM)}
+
 \subsubsection{Kiến thức nền tảng}
+Support Vector Machine (SVM), do Cortes và Vapnik đề xuất~\cite{cortes1995}, là thuật toán học có giám sát tìm kiếm \textbf{siêu phẳng phân tách tối ưu} $\mathbf{w}^\top \mathbf{x} + b = 0$ sao cho khoảng cách (\textit{lề -- margin}) từ siêu phẳng tới các điểm dữ liệu gần nhất của các lớp (gọi là các \textit{vector hỗ trợ}) là lớn nhất. Đối với bài toán lề mềm (\textit{soft-margin SVM}) cho phép một số mẫu vi phạm lề trên dữ liệu không khả tách tuyến tính hoàn toàn, bài toán tối ưu nguyên thủy dạng không ràng buộc với hàm mất mát bản lề bình phương (\textit{L2-regularized squared hinge loss}, như trong \texttt{LinearSVC}) có dạng:
+\begin{equation}
+\min_{\mathbf{w}, b} \; \frac{1}{2} \|\mathbf{w}\|_2^2 + C \sum_{i=1}^{n} w_{y_i} \max\left(0, \, 1 - y_i (\mathbf{w}^\top \mathbf{x}_i + b)\right)^2,
+\end{equation}
+trong đó $C > 0$ kiểm soát đánh đổi giữa độ rộng lề (tổng quát hóa) và phạt sai số trên tập huấn luyện, còn $w_{y_i}$ là trọng số cân bằng lớp (\texttt{class\_weight="balanced"} đặt $w_c = \frac{N}{|\mathcal{C}| N_c}$ để phạt nặng hơn khi phân loại sai các lớp thiểu số như \texttt{scam} hoặc các loại lừa đảo ít mẫu).
 
 \subsubsection{Linear SVM cho phân loại văn bản}
+Trong bài toán phân loại văn bản dùng TF-IDF (word + character $n$-gram), số chiều đặc trưng $d$ thường rất lớn (trong đồ án dao động từ $160.000$ đến $350.000$ chiều) nhưng mỗi tin nhắn chỉ chứa vài chục đặc trưng khác không (dữ liệu thưa). Joachims~\cite{joachims1998} chứng minh rằng hầu hết các bài toán phân loại văn bản nhiều chiều thưa đều gần như khả tách tuyến tính, do đó \textbf{Linear SVM} cho khả năng tổng quát hóa rất cao mà không cần phép chiếu kernel phi tuyến tốn kém.
+
+Một lưu ý quan trọng là giá trị hàm quyết định $s_c(\mathbf{x}) = \mathbf{w}_c^\top \mathbf{x} + b_c$ là khoảng cách có dấu tới siêu phẳng, \textbf{không phải xác suất}. Thay vì xem điểm số đơn lẻ như phần trăm tin cậy, đồ án dùng \textbf{độ chênh lệch lề (\textit{margin})} giữa hai lớp cao điểm nhất:
+\begin{equation}
+\text{margin}(\mathbf{x}) = s_{(1)}(\mathbf{x}) - s_{(2)}(\mathbf{x})
+\end{equation}
+làm chỉ báo độ chắc chắn của mô hình, đồng thời khai thác trực tiếp tích $x_j \cdot w_{c,j}$ trên nhánh từ vựng để trích xuất các từ khiến mô hình nghi ngờ.
 
 \subsubsection{Phân loại nhiều lớp}
+Do SVM bản chất là bộ phân loại nhị phân, với bài toán 3 lớp ở tầng 1 hoặc 6--9 lớp ở tầng 2, thư viện \texttt{LinearSVC} áp dụng chiến lược \textbf{One-vs-Rest (OvR)}: huấn luyện $|\mathcal{C}|$ siêu phẳng nhị phân độc lập (mỗi siêu phẳng phân tách một lớp $c$ với tất cả các lớp còn lại), và tin nhắn được gán cho lớp có điểm hàm quyết định lớn nhất: $\hat{y} = \arg\max_{c \in \mathcal{C}} (\mathbf{w}_c^\top \mathbf{x} + b_c)$.
 
 \subsubsection{Ưu điểm}
+\begin{itemize}
+    \item Hiệu quả vượt trội trong không gian chiều cao và thưa của TF-IDF (kết hợp từ và cụm ký tự).
+    \item Ít bị quá khớp (\textit{overfitting}) trên tập dữ liệu cỡ nhỏ và vừa (như tầng 2 tiếng Việt chỉ có vài trăm tin nhắn).
+    \item Kết quả huấn luyện tất định, tốc độ suy luận CPU rất nhanh (chỉ là tích vô hướng thưa) và dễ giải thích đóng góp từng từ.
+\end{itemize}
 
 \subsubsection{Nhược điểm}
+\begin{itemize}
+    \item Không xuất xác suất hiệu chỉnh sẵn nếu không bọc thêm tầng hiệu chỉnh (Platt scaling).
+    \item Chất lượng phụ thuộc vào bộ tiền xử lý che thông tin và không nắm bắt trực tiếp thứ tự từ dài hạn ngoài phạm vi $n$-gram.
+\end{itemize}
 
 \subsection{Mạng nơ-ron tích chập mức ký tự (CharCNN)}
+
 \subsubsection{Kiến thức nền tảng}
+Trong khi các phương pháp dựa trên từ vựng phụ thuộc mạnh vào bộ tách từ và dễ tổn thương trước lỗi chính tả, teencode hoặc ký tự thay thế cố ý, Zhang, Zhao và LeCun~\cite{zhang2015} đề xuất mô hình mạng nơ-ron tích chập trực tiếp ở mức ký tự (\textit{Character-level Convolutional Network -- CharCNN}). Ý tưởng cốt lõi là xem văn bản như một chuỗi tín hiệu rời rạc các ký tự liên tiếp, học các bộ lọc tích chập một chiều (\texttt{Conv1d}) để tự động phát hiện các mẫu cục bộ (tiền tố, hậu tố, cấu trúc tên miền) mà không cần thiết kế đặc trưng thủ công.
 
 \subsubsection{Kiến trúc mô hình}
+Để phù hợp với đặc thù tin nhắn SMS ngắn và quy mô dữ liệu vừa và nhỏ (từ vài trăm đến hơn mười nghìn mẫu), đồ án tự cài đặt kiến trúc CharCNN bằng PyTorch~\cite{paszke2019} như minh họa ở Hình~\ref{fig:charcnn_arch}, kết hợp biểu diễn ký tự~\cite{zhang2015} với khối tích chập một tầng đa kích thước hạt nhân song song theo hướng tiếp cận của Kim~\cite{kim2014}:
+\begin{enumerate}
+    \item \textbf{Mã hóa chuỗi ký tự:} Xây dựng bảng ký tự \texttt{CharVocabulary} từ tập huấn luyện (tối đa $V \le 512$ ký tự gồm \texttt{<PAD>} và \texttt{<UNK>}), cắt hoặc đệm mỗi tin nhắn về độ dài cố định $L = 256$ ký tự.
+    \item \textbf{Lớp nhúng ký tự (\textit{Embedding}):} Ánh xạ mỗi chỉ số ký tự thành vector dày đặc $d_e = 64$ chiều, tạo tensor đầu vào kích thước $(B, 64, 256)$ cho mỗi batch kích thước $B$.
+    \item \textbf{Tích chập đa tỷ lệ (\textit{Multi-Kernel Conv1d}) và gộp cực đại:} Áp dụng đồng thời 4 nhánh \texttt{Conv1d} song song với kích thước cửa sổ $k \in \{3, 4, 5, 7\}$, mỗi nhánh gồm $128$ kênh đầu ra và hàm kích hoạt ReLU. Qua lớp \textit{Adaptive Max Pooling} toàn cục theo chiều thời gian, mỗi nhánh thu được 1 vector $128$ chiều đại diện cho tín hiệu mạnh nhất của bộ lọc; ghép 4 nhánh thu được biểu diễn $512$ chiều.
+    \item \textbf{Chính quy hóa và phân loại:} Áp dụng \texttt{Dropout(0,35)} trước lớp tuyến tính đầu ra $\mathbb{R}^{512} \rightarrow \mathbb{R}^{|\mathcal{C}|}$. Mô hình được huấn luyện với hàm mất mát \textit{Cross-Entropy có trọng số lớp}, thuật toán tối ưu \texttt{AdamW} ($\text{lr} = 10^{-3}$, $\text{weight\_decay} = 10^{-4}$), kết hợp cơ chế \textbf{dừng sớm theo đúng tiêu chí chọn mô hình} ($F_2$ lớp scam ở tầng 1; Macro-$F_1$ ở tầng 2) cùng giai đoạn khởi động (\textit{warm-up} 3--5 epoch đầu không xét dừng sớm để tránh mạng chọn nhầm epoch 1 khi đoán gần như mọi tin là scam nhằm kéo cao recall).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.8cm,
+    box/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=1.05cm, inner sep=5pt, fill=blue!5},
+    conv/.style={draw, rounded corners=3pt, align=center, font=\footnotesize, minimum width=2.9cm, minimum height=0.82cm, inner sep=4pt, fill=orange!8},
+    pool/.style={draw, rounded corners=3pt, align=center, font=\footnotesize, minimum width=2.2cm, minimum height=0.82cm, inner sep=4pt, fill=teal!8},
+    arr/.style={->, >=stealth, thick}
+]
+% Input and Embedding
+\node[box, fill=gray!8] (inp) at (0, 0) {\textbf{Đầu vào SMS}\\$L \le 256, V \le 512$};
+\node[box] (emb) at (3.2, 0) {\textbf{Embedding}\\$d_e = 64$\\$(B, 64, 256)$};
+
+% 4 parallel Conv1d + ReLU branches
+\node[conv] (c3) at (7.0,  1.65) {\texttt{Conv1d}($k=3$, $128$) + ReLU};
+\node[conv] (c4) at (7.0,  0.55) {\texttt{Conv1d}($k=4$, $128$) + ReLU};
+\node[conv] (c5) at (7.0, -0.55) {\texttt{Conv1d}($k=5$, $128$) + ReLU};
+\node[conv] (c7) at (7.0, -1.65) {\texttt{Conv1d}($k=7$, $128$) + ReLU};
+
+% Global MaxPool
+\node[pool] (p3) at (10.3,  1.65) {MaxPool $\rightarrow 128$};
+\node[pool] (p4) at (10.3,  0.55) {MaxPool $\rightarrow 128$};
+\node[pool] (p5) at (10.3, -0.55) {MaxPool $\rightarrow 128$};
+\node[pool] (p7) at (10.3, -1.65) {MaxPool $\rightarrow 128$};
+
+% Concat, Dropout, Linear
+\node[box, fill=purple!7] (cat) at (13.3, 0) {\textbf{Concat}\\$512$ chiều};
+\node[box, fill=yellow!10] (drop) at (15.8, 0) {\textbf{Dropout}\\$p = 0,35$};
+\node[box, fill=green!8] (out) at (18.4, 0) {\textbf{Linear}\\$|\mathcal{C}|$ lớp\\($3$ / $9$ / $6$)};
+
+% Arrows
+\draw[arr] (inp) -- (emb);
+\draw[arr] (emb.east) -- ++(0.35,0) |- (c3.west);
+\draw[arr] (emb.east) -- ++(0.35,0) |- (c4.west);
+\draw[arr] (emb.east) -- ++(0.35,0) |- (c5.west);
+\draw[arr] (emb.east) -- ++(0.35,0) |- (c7.west);
+\draw[arr] (c3) -- (p3);
+\draw[arr] (c4) -- (p4);
+\draw[arr] (c5) -- (p5);
+\draw[arr] (c7) -- (p7);
+\draw[arr] (p3.east) -- ++(0.35,0) |- (cat.west);
+\draw[arr] (p4.east) -- ++(0.35,0) |- (cat.west);
+\draw[arr] (p5.east) -- ++(0.35,0) |- (cat.west);
+\draw[arr] (p7.east) -- ++(0.35,0) |- (cat.west);
+\draw[arr] (cat) -- (drop);
+\draw[arr] (drop) -- (out);
+\end{tikzpicture}%
+}
+\caption{Kiến trúc mạng tích chập mức ký tự đa tỷ lệ (CharCNN) tự xây dựng bằng PyTorch trong đồ án}
+\label{fig:charcnn_arch}
+\end{figure}
 
 \subsubsection{Ưu điểm}
+\begin{itemize}
+    \item Tự học biểu diễn phân cấp từ ký tự thô, không cần tách từ tiếng Việt hay thiết kế TF-IDF thủ công.
+    \item Kháng tốt với nhiễu chính tả, viết tắt và các biến thể ký tự trên tập dữ liệu cùng miền.
+\end{itemize}
 
 \subsubsection{Nhược điểm}
+\begin{itemize}
+    \item Đòi hỏi lượng dữ liệu huấn luyện đa dạng rất lớn; khi dữ liệu nhỏ (như tầng 2 tiếng Việt với 438 tin) dễ quá khớp hoặc kém ổn định.
+    \item Quá trình huấn luyện cần GPU để đạt tốc độ hợp lý, kết quả có thể dao động nhẹ giữa các lần chạy trên GPU, và khả năng tổng quát hóa sang tập tin thật ngoài miền kém bền vững hơn Linear SVM.
+\end{itemize}
 
 \subsection{Các công trình nghiên cứu liên quan}
+Đồ án kế thừa phương pháp luận, chuẩn phân loại và tập dữ liệu chuẩn từ các công trình nghiên cứu uy tín gần đây, đồng thời tuân thủ chặt chẽ quy định của đồ án môn học (không sử dụng mô hình ngôn ngữ lớn hoặc mô hình tiền huấn luyện sẵn):
 
+\begin{enumerate}
+    \item \textbf{Agarwal và cộng sự (IMC '25)~\cite{agarwal2025_imc} -- \textit{Fishing for Smishing}:} Nghiên cứu hạ tầng và chiến lược lừa đảo SMS thông qua bộ dữ liệu thực tế lớn IMC25 gồm các báo cáo của người dùng, phân loại 7 nhóm lừa đảo chính. Đồ án sử dụng IMC25 làm tập dữ liệu cốt lõi cho tiếng Anh (tầng 1 và tầng 2 tiếng Anh), đồng thời khắc phục vấn đề thiếu tin bình thường và nhiễu nhãn trong IMC25 bằng cách bổ sung tin ham từ SMS Phishing Dataset và rà soát lại tập kiểm thử vàng.
+    \item \textbf{Agarwal và cộng sự (2025)~\cite{agarwal2025_7726} -- \textit{7726 User Reports}:} Phân tách rõ ranh giới giữa tin rác (\textit{spam}) và tin lừa đảo (\textit{scam}), đề xuất phân loại 12 kiểu lừa đảo chi tiết. Công trình này là cơ sở trực tiếp giúp đồ án chuẩn hóa bộ 9 nhãn tầng 2 tiếng Việt và cây phân tầng ham/spam/scam.
+    \item \textbf{Salman, Ikram và Kaafar (2022)~\cite{salman2022}:} Khảo sát thực nghiệm các hệ thống phát hiện tin nhắn lừa đảo, chỉ ra hai vấn đề kinh điển là độ lệch phân bố lớp nghiêm trọng và sự lỗi thời của các bộ dữ liệu cũ. Kết quả của họ củng cố hướng so sánh công bằng giữa học máy truyền thống (NB, SVM) và học sâu (CNN) trên cùng quy trình chia tập chống rò rỉ.
+    \item \textbf{Zhang, Zhao và LeCun (2015)~\cite{zhang2015}:} Công trình nền tảng về mạng tích chập mức ký tự cho phân loại văn bản, làm cơ sở cho mô hình CharCNN mà đồ án tự cài đặt hoàn chỉnh bằng PyTorch.
+    \item \textbf{Wang và cộng sự (SOUPS 2025)~\cite{wang2025_smishx} và Jiang (2024)~\cite{jiang2024}:} Nghiên cứu hướng dùng tác tử mô hình ngôn ngữ lớn (LLM) để phân loại và giải thích tin nhắn lừa đảo (kèm công bố bộ dữ liệu \textit{SmishX}). Đồ án sử dụng SmishX làm tập kiểm thử độc lập ngoài miền (\textit{external test}) hoàn toàn tách biệt khỏi quá trình huấn luyện, đồng thời giữ ranh giới phương pháp luận rõ ràng: toàn bộ mô hình của đồ án tự huấn luyện từ đầu không dùng LLM và dùng trọng số Linear SVM để cung cấp từ đặc trưng giải thích quyết định.
+\end{enumerate}
+
+\begin{table}[h!]
+\centering
+\caption{Tổng hợp các công trình nghiên cứu liên quan và phạm vi kế thừa trong đồ án}
+\label{tab:related_work}
+\small
+\begin{tabularx}{\textwidth}{l l X X}
+\toprule
+\textbf{Công trình} & \textbf{Hướng tiếp cận} & \textbf{Nội dung chính} & \textbf{Kế thừa / Đối chiếu trong đồ án} \\
+\midrule
+Agarwal et al. (2025a)~\cite{agarwal2025_imc} & Phân tích smishing & Phân tích bộ IMC25 và 7 nhóm thủ đoạn. & Nguồn chính tiếng Anh; rà lại nhãn và chống rò rỉ theo khuôn tin. \\
+Agarwal et al. (2025b)~\cite{agarwal2025_7726} & Phân loại spam/scam & Tách spam và scam; 12 loại lừa đảo. & Cơ sở thiết kế 9 lớp tầng 2 tiếng Việt và cây quyết định nhãn. \\
+Salman et al. (2022)~\cite{salman2022} & ML và Deep Learning & So sánh thực nghiệm, chỉ ra vấn đề lệch lớp. & Thiết kế benchmark 3 mô hình với $F_2$, Macro-$F_1$, MCC. \\
+Zhang et al. (2015)~\cite{zhang2015} & CharCNN & Mạng tích chập ký tự trên văn bản thô. & Tự cài đặt mô hình CharCNN làm đối trọng Deep Learning bằng PyTorch. \\
+Wang et al. (2025)~\cite{wang2025_smishx} & LLM-based Agents & Dùng LLM giải thích và phát hiện smishing (SmishX). & Dùng SmishX làm external test; đối chiếu giải thích bằng trọng số SVM không dùng LLM. \\
+\bottomrule
+\end{tabularx}
+\end{table}
