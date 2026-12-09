@@ -1,40 +1,252 @@
 \section{Giải pháp và hiện thực}
+Chương này trình bày chi tiết quy trình xây dựng, chuẩn hóa và chống rò rỉ dữ liệu song ngữ Việt--Anh từ sáu nguồn độc lập; kiến trúc giải pháp phân cấp hai tầng; hiện thực chi tiết các thuật toán cùng cấu trúc dữ liệu áp dụng; và phần ghép nối hoàn chỉnh thành hệ thống demo.
+
 \subsection{Mô tả bộ dữ liệu}
+
 \subsubsection{Giới thiệu chung}
+Không một bộ dữ liệu đơn lẻ nào đủ hoàn thiện để huấn luyện và đánh giá trung thực bài toán phân loại tin nhắn lừa đảo song ngữ: tập dữ liệu tiếng Việt gốc thiếu tin nhắn giao tiếp cá nhân của người dùng thật (dẫn tới học lối tắt sai lệch), trong khi tập dữ liệu tiếng Anh chính chứa phần lớn tin lừa đảo và thiếu tin bình thường. Vì vậy, đồ án tích hợp có kiểm soát \textbf{sáu nguồn dữ liệu} với vai trò phân tách rõ ràng giữa nguồn huấn luyện, nguồn bổ sung cân bằng và nguồn kiểm thử ngoài miền (\textit{external}), được tổng hợp tại Bảng~\ref{tab:data_sources}.
+
+\begin{table}[h!]
+\centering
+\caption{Tổng hợp sáu nguồn dữ liệu và vai trò trong hệ thống}
+\label{tab:data_sources}
+\small
+\begin{tabularx}{\textwidth}{l l c X}
+\toprule
+\textbf{Nguồn dữ liệu} & \textbf{Tệp trong \texttt{data/raw/}} & \textbf{Ngôn ngữ} & \textbf{Vai trò chính} \\
+\midrule
+SpamScam (tập Tuấn) & \texttt{*\_spamscam\_v3.csv} & Việt & Tập chính tiếng Việt (\texttt{ham/spam/scam}); nguồn dữ liệu gốc của tầng 2 tiếng Việt. \\
+\texttt{vie-spam-sms} (2015) & \texttt{vie\_sms\_corpus\_*\_v3.csv} & Việt & Tin SMS thật: tách phần \textit{dev} vào train (chữa lối tắt có dấu) và khóa phần \textit{holdout} làm \textit{external}. \\
+Crawl báo chí (3 đợt) & \texttt{vi\_crawl\_*.csv} & Việt & Tin lừa đảo thật (duyệt tay 100\%): đợt 1--2 chấm tầng 1 và bổ sung train tầng 2 VI; đợt 3 chấm \textit{external} tầng 2 VI. \\
+IMC25~\cite{agarwal2025_imc} & \texttt{final\_dataset\_output.csv} & Anh & Tập chính tiếng Anh (chủ yếu tin \texttt{scam}, có sẵn nhãn loại phục vụ tầng 2 EN). \\
+SMS Phishing Dataset & \texttt{Dataset\_5971.csv} & Anh & Bổ sung tin bình thường và tin rác tiếng Anh (IMC25 chỉ có khoảng 200 tin bình thường). \\
+SmishX~\cite{wang2025_smishx} & \texttt{dataset.csv} & Anh & Tập kiểm thử ngoài miền (\textit{external}) cho tầng 1 và tầng 2 EN, \textbf{tuyệt đối không dùng huấn luyện}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsubsection{Dữ liệu tiếng Anh}
+Bộ dữ liệu tiếng Anh kết hợp từ IMC25 và SMS Phishing Dataset cho quá trình phát triển, còn SmishX được giữ tách biệt hoàn toàn làm \textit{external test}:
+\begin{itemize}
+    \item \textbf{Đồng bộ thẻ giữ chỗ (\textit{placeholders}):} Tập IMC25 dùng sẵn các thẻ chuẩn hóa của Presidio (như \texttt{<PHONE\_NUMBER>}), trong khi SMS Phishing Dataset và SmishX giữ nguyên số điện thoại và đường link thô. Để chặn lối tắt \textit{``có thẻ giữ chỗ = scam''}, hàm \texttt{normalize\_en\_placeholders} quy đổi thống nhất toàn bộ ba nguồn về năm thẻ chung: \texttt{<URL>}, \texttt{<PHONE>}, \texttt{<EMAIL>}, \texttt{<DATE\_TIME>} và \texttt{<NUMBER>} (bỏ thẻ tên riêng; đánh đổi là tiếng Anh mất thông tin tên miền chi tiết).
+    \item \textbf{Rà soát nhãn tầng 1:} Nhóm lọc ra $711$ tin nhắn tiếng Anh nghi ngờ sai nhãn theo bốn quy tắc chuẩn và duyệt theo từng họ mẫu, ghi lại quyết định tại \texttt{data/review/en\_label\_review\_v1.csv}. Kết quả chuyển $151$ tin \texttt{spam} $\rightarrow$ \texttt{scam} (trúng thưởng/việc làm giả), $141$ tin \texttt{scam} $\rightarrow$ \texttt{spam} (quảng cáo thương mại, đầu số phí cao), $201$ tin về \texttt{legitimate} (mã OTP, trạng thái giao hàng, quảng cáo có cú pháp từ chối hợp chuẩn) và loại $31$ tin không xác định được; áp dụng xuống mọi bản sao trùng lặp làm thay đổi nhãn $548$ dòng và loại $36$ dòng.
+    \item \textbf{Dữ liệu tầng 2 tiếng Anh (6 lớp):} Sử dụng nhãn loại hình từ IMC25 kết hợp luật sửa các mẫu \texttt{other\_scam} bị gán sót sang nhóm cơ quan nhà nước hoặc trúng thưởng ($751$ dòng trong tập huấn luyện). Để đo lường trung thực chất lượng nhãn nhiễu của IMC25, nhóm rà soát thủ công $150$ tin trong tập kiểm thử IMC25 và toàn bộ $163$ tin \texttt{scam} của SmishX (\texttt{data/review/en\_tier2\_review\_v1.csv}): trên $150$ tin IMC25 có $40$ tin ($27\%$) không phải lừa đảo hoặc không dùng được, giữ lại $110$ tin làm tập \textbf{kiểm thử vàng (\textit{gold test})} (nhãn gốc IMC25 đạt $90,9\%$, sau luật sửa đạt $96,4\%$); trên SmishX giữ lại $142$ tin tiếng Anh hợp lệ làm tập \textit{external} tầng 2.
+\end{itemize}
 
 \subsubsection{Dữ liệu tiếng Việt}
+Quá trình xử lý dữ liệu tiếng Việt khắc phục ba vấn đề trọng yếu phát hiện qua kiểm toán dữ liệu:
+\begin{itemize}
+    \item \textbf{Gán nhãn lại bản v3:} Bộ nhãn gốc của SpamScam chỉ phân nhị phân $0/1$ và tách \texttt{spam}/\texttt{scam} bằng từ khóa tự động nên sai sót nhiều; đồng thời \texttt{vie-spam-sms} (2015) gán nhãn \texttt{spam} cho cả quảng cáo hợp chuẩn của nhà mạng. Toàn bộ hai bộ dữ liệu được rà tay lại theo chuẩn thống nhất (\texttt{scripts/apply\_vi\_labels\_v3.py}), thu được \textbf{2.065 ham / 285 spam / 641 scam} ở tập Tuấn và \textbf{6.123 ham / 381 spam / 0 scam} ở \texttt{vie-spam-sms} (loại $66$ tin lỗi). Tập \texttt{vi\_dataset\_vnese\_spam\_post\_in\_social.csv} bị loại bỏ hoàn toàn vì chứa các bản dịch máy từ tập UCI tiếng Anh gây rò rỉ chéo ngôn ngữ.
+    \item \textbf{Triệt tiêu lối tắt ``có dấu = lừa đảo'':} Do các tin \texttt{ham} trong tập Tuấn chủ yếu là thông báo OTP/nhà mạng không dấu trong khi $71\%$ tin \texttt{scam} lại có dấu tiếng Việt, mô hình chỉ huấn luyện trên tập Tuấn báo nhầm tới \textbf{24,3\%} tin nhắn cá nhân thật trong \texttt{vie-spam-sms} là lừa đảo. Thí nghiệm bốn cấu hình cho thấy bỏ dấu khi trích xuất đặc trưng chỉ giảm tỷ lệ báo nhầm xuống $20\%$, trong khi bổ sung một nửa tập \texttt{vie-spam-sms} (\textit{dev}) vào huấn luyện đã giảm tỷ lệ báo nhầm xuống chỉ còn \textbf{0,1\%} (trên mô hình tiếng Việt) và \textbf{1,0\%} (trên mô hình song ngữ), nửa \textit{holdout} còn lại được khóa làm \textit{external}.
+    \item \textbf{Thu thập tin lừa đảo thật từ báo chí (3 đợt):} Do thiếu bộ dữ liệu lừa đảo tiếng Việt thật công khai (và tuân thủ quy tắc không dùng dữ liệu sinh bởi LLM như VNPhish), nhóm xây dựng trình thu thập từ các bài báo cảnh báo lừa đảo kết hợp EasyOCR đọc ảnh chụp tin nhắn (\texttt{scripts/crawl\_vi\_scam.py}), sau đó \textbf{người duyệt kiểm tra lại 100\%}, gõ lại đúng nguyên văn từ ảnh gốc, loại ảnh minh họa do AI vẽ và che thông tin cá nhân của nạn nhân. Đợt 1--2 thu được $44$ tin \texttt{scam} ($22$ tin SMS khuôn mới đưa vào tập sạch tầng 1, $10$ tin SMS khuôn đã biết và $12$ tin Zalo/Messenger) cùng $4$ tin \texttt{ham}; trong đó $43$ tin lừa đảo hợp lệ (không trùng khuôn với \textit{val/test}) được bổ sung vào tập train tầng 2 VI. Đợt 3 sử dụng tùy chọn \texttt{--skip-from} bỏ qua $2.502$ bài báo và $239$ tin cũ, thu được $9$ tin lừa đảo mới làm tập \textit{external} riêng cho tầng 2 VI và đánh giá toàn chuỗi.
+\end{itemize}
 
 \subsubsection{Quy trình gán nhãn và rà soát}
+Chuẩn gán nhãn thống nhất lưu tại \texttt{definition\_of\_ham\_spam\_scam.md} thực thi theo cây quyết định ưu tiên: kiểm tra dấu hiệu lừa đảo chiếm đoạt (\texttt{scam}) trước, kế đến là tin rác thương mại/bẫy cước VAS (\texttt{spam}), cuối cùng mới xác nhận tính hợp lệ (\texttt{legitimate}), kèm các quy tắc bổ sung (X1--X4+: mọi tin gắn tên miền lạ đều thuộc \texttt{scam}; quảng cáo có \texttt{[QC]} kèm cú pháp từ chối hợp lệ thuộc \texttt{legitimate} theo Nghị định 91/2020/NĐ-CP~\cite{nd91_2020}).
+
+Với nhãn \texttt{scam\_type} ở tầng 2, nhóm chốt năm quy tắc thứ tự ưu tiên theo nguyên tắc \textbf{xác định thực thể bị mạo danh trước}: (1) có tên ngân hàng/ví cụ thể $\rightarrow$ \texttt{banking\_finance}; (2) mạo danh cơ quan nhà nước $\rightarrow$ \texttt{gov\_utility\_services}; (3) mạo danh điện/nước/nhà mạng (đe dọa khóa dịch vụ $\rightarrow$ \texttt{gov\_utility\_services}; mồi quà/điểm thưởng $\rightarrow$ \texttt{prize\_lottery}); (4) vay/đòi nợ qua ứng dụng hoặc công ty tài chính không nêu tên ngân hàng cụ thể $\rightarrow$ \texttt{loan\_debt}; (5) xét theo kịch bản còn lại và đưa các ca không khớp vào \texttt{other\_scam}. Toàn bộ lịch sử sửa nhãn và loại mẫu đều được lưu vết trong thư mục \texttt{data/review/}.
 
 \subsubsection{Phân bố dữ liệu}
+Chính sách cân bằng dữ liệu mới (\texttt{scripts/balance\_datasets.py}) giữ nguyên toàn bộ dữ liệu thật kết hợp tham số cân bằng trọng số lớp (\texttt{class\_weight="balanced"} cho SVM/CharCNN và \texttt{fit\_prior=False} cho Naive Bayes). Ở nhánh tiếng Anh, lớp \texttt{scam} trong tập huấn luyện được giới hạn tối đa $4.000$ mẫu có phân tầng theo \texttt{scam\_type}; ở nhánh tiếng Việt, tập huấn luyện được tăng cường có kiểm soát thêm $737$ mẫu biến thể cho lớp \texttt{scam}/\texttt{spam} (bỏ dấu, từ đồng nghĩa, đổi thực thể, teencode, tối đa 2 biến thể mỗi tin và kiểm tra không trùng với mọi tập khác). Bảng~\ref{tab:dataset_sizes} tổng hợp quy mô các tập dữ liệu sau bước chốt cuối cùng.
+
+\begin{table}[h!]
+\centering
+\caption{Quy mô các tập dữ liệu đã chốt cho từng bài toán (số dòng)}
+\label{tab:dataset_sizes}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r}
+\toprule
+\textbf{Thiết lập dữ liệu} & \textbf{Train} & \textbf{Validation} & \textbf{Test} & \textbf{External} \\
+\midrule
+Tầng 1 -- Tiếng Việt (\texttt{processed\_vi\_balanced}) & 4.899 & 712 & 565 & 2.896 \\
+Tầng 1 -- Tiếng Anh (\texttt{processed\_en\_balanced}) & 8.120 & 3.175 & 2.829 & 1.023 \\
+\textbf{Tầng 1 -- Song ngữ (\texttt{processed\_bilingual})} & \textbf{13.018} & \textbf{3.886} & \textbf{3.394} & \textbf{3.917} \\
+\midrule
+Tầng 2 -- Tiếng Việt, 9 lớp (\texttt{processed\_tier2\_vi}) & 438 (282 khuôn) & 86 (82 khuôn) & 84 (80 khuôn) & 9 (crawl đợt 3) \\
+Tầng 2 -- Tiếng Anh, 6 lớp (\texttt{processed\_tier2\_en}) & 10.158 & 1.792 & 110 (gold) + 1.773 (noisy) & 142 (SmishX) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \subsection{Giải pháp mô hình}
+
 \subsubsection{Kiến trúc tổng thể hai tầng}
+Hệ thống được thiết kế theo mô hình phân cấp nối tiếp như minh họa tại Hình~\ref{fig:pipeline_arch}. Mọi bước từ làm sạch, che thông tin, định tuyến ngôn ngữ đến phân loại tầng 1 và tầng 2 đều tách mô-đun rõ ràng dựa trên cấu hình YAML, đảm bảo tính nhất quán tuyệt đối giữa dữ liệu huấn luyện và dữ liệu thực tế lúc suy luận.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    box/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=1.0cm, inner sep=6pt, fill=blue!5},
+    term/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=0.95cm, inner sep=6pt, fill=green!8},
+    stop/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=0.95cm, inner sep=6pt, fill=gray!10},
+    arr/.style={->, >=stealth, thick}
+]
+\node[box, fill=gray!8] (in) at (0, 0) {\textbf{Tin nhắn thô}\\(Việt / Anh)};
+\node[box] (prep) at (3.6, 0) {\textbf{Làm sạch \& Che số}\\VI: \texttt{[MONEY]}, \texttt{[NUMBER]}\\EN: \texttt{<URL>}, \texttt{<PHONE>}};
+\node[box, fill=yellow!10] (lang) at (7.5, 0) {\textbf{Nhận diện ngôn ngữ}\\NB cụm 1--3 ký tự\\(\texttt{vi} / \texttt{en})};
+\node[box, fill=orange!10] (t1) at (11.5, 0) {\textbf{TẦNG 1: Linear SVM}\\Song ngữ 3 lớp\\(\texttt{ham}/\texttt{spam}/\texttt{scam})};
+
+\node[stop] (dstop) at (11.5, 2.35) {\textbf{Dừng (Ham / Spam)}\\Trả nhãn + từ khóa + margin};
+\node[box, fill=red!8] (t2vi) at (17.4, 1.15) {\textbf{TẦNG 2 VI: Linear SVM}\\9 loại lừa đảo tiếng Việt};
+\node[box, fill=red!8] (t2en) at (17.4, -1.15) {\textbf{TẦNG 2 EN: Linear SVM}\\6 loại lừa đảo tiếng Anh};
+\node[term] (out) at (22.4, 0) {\textbf{Kết quả \& An toàn}\\Nhãn, loại, lời khuyên,\\margin, cảnh báo luật};
+
+\draw[arr] (in) -- (prep);
+\draw[arr] (prep) -- (lang);
+\draw[arr] (lang) -- (t1);
+\draw[arr] (t1) -- node[right, font=\footnotesize] {\texttt{ham} / \texttt{spam}} (dstop);
+\draw (t1.east) -- (13.9, 0);
+\draw[arr] (13.9, 0) -- (13.9, 1.15) -- node[above=2pt, font=\footnotesize] {\texttt{scam} (\texttt{vi})} (t2vi.west);
+\draw[arr] (13.9, 0) -- (13.9, -1.15) -- node[below=2pt, font=\footnotesize] {\texttt{scam} (\texttt{en})} (t2en.west);
+\draw[arr] (t2vi.east) -- ++(0.45,0) |- (out.west);
+\draw[arr] (t2en.east) -- ++(0.45,0) |- (out.west);
+\draw[arr] (dstop.east) -| (out.north);
+\end{tikzpicture}%
+}
+\caption{Sơ đồ kiến trúc tổng thể hai tầng của hệ thống phát hiện tin nhắn lừa đảo song ngữ}
+\label{fig:pipeline_arch}
+\end{figure}
+
+Hai lựa chọn thiết kế kiến trúc quan trọng gồm: (1) dùng \textbf{một mô hình Tầng 1 song ngữ duy nhất} thay vì tách hai bộ phân loại riêng sau bước nhận diện ngôn ngữ, giúp tầng sàng lọc đầu tiên tận dụng toàn bộ $13.018$ mẫu và không bị ảnh hưởng nếu bộ nhận diện ngôn ngữ đoán nhầm; và (2) tách \textbf{cảnh báo yêu cầu chuyển/mượn tiền bằng luật regex} độc lập với nhãn dự đoán, vì lừa đảo chiếm đoạt tài khoản người quen không thể phân biệt chỉ qua câu chữ.
 
 \subsubsection{Tầng 1: phân loại tin thường / tin rác / tin lừa đảo}
+Tầng 1 giải quyết bài toán phân loại 3 lớp (\texttt{legitimate}, \texttt{spam}, \texttt{scam}) trên đầu vào song ngữ đã che thông tin. Trong ba mô hình thử nghiệm, \textbf{Linear SVM} kết hợp TF-IDF từ và cụm ký tự được chọn để tối đa hóa độ đo $F_2$ của lớp \texttt{scam} trên tập \textit{validation} (coi trọng độ phủ gấp đôi độ chuẩn xác).
+
+Nhóm cũng thực nghiệm bổ sung 5 đặc trưng thống kê (\textit{meta-features}: độ dài tin, số lượng URL, số chữ số, tỷ lệ ký tự đặc biệt và số từ khóa khẩn cấp) tại \texttt{scripts/build\_meta\_features\_dataset.py}. Tuy nhiên, kết quả kiểm tra cho thấy đặc trưng ``số chữ số'' thực chất học theo mức độ che thông tin khác nhau giữa các nguồn dữ liệu (trung bình $1,7$ chữ số ở \texttt{scam} tập Tuấn so với $25,0$ chữ số ở \texttt{spam} của \texttt{vie-spam-sms}), còn các đặc trưng khẩn cấp đã được bao phủ bởi TF-IDF. Do đó, nhóm chủ động loại bỏ \textit{meta-features} khỏi mô hình chính thức nhằm giữ thiết kế gọn và chống học lối tắt.
 
 \subsubsection{Nhận diện ngôn ngữ}
+Bộ nhận diện ngôn ngữ (\texttt{src/scam\_baseline/langid.py}) đóng vai trò bộ định tuyến chuyển tin nhắn \texttt{scam} về đúng mô hình tầng 2 tiếng Việt hoặc tiếng Anh. Mô hình dùng Multinomial Naive Bayes ($\alpha = 0,1$) trên đặc trưng ký tự \texttt{char\_wb} bậc 1--3. Để ngăn mô hình học lối tắt nhận diện theo quy ước che số của từng bộ dữ liệu, bước tiền xử lý riêng (\texttt{langid\_preprocess}) xóa toàn bộ thẻ giữ chỗ (\texttt{[NUMBER]}, \texttt{<URL>}), đường dẫn, email và chữ số trước khi trích xuất đặc trưng; đồng thời nhân đôi toàn bộ $4.897$ tin tiếng Việt trong tập huấn luyện bằng phiên bản đã bỏ dấu hoàn toàn (kể cả ký tự \texttt{đ/Đ}) để xử lý tốt tin nhắn không dấu.
 
 \subsubsection{Tầng 2: phân loại loại hình lừa đảo}
+Tầng 2 chỉ nhận các tin đã được tầng 1 kết luận là \texttt{scam} và phân tách độc lập hai mô hình theo ngôn ngữ:
+\begin{itemize}
+    \item \textbf{Tầng 2 tiếng Việt (9 lớp):} Bao gồm \texttt{banking\_finance}, \texttt{gov\_utility\_services} (gộp cả cơ quan nhà nước và dịch vụ thiết yếu điện/nước/viễn thông), \texttt{delivery\_logistics}, \texttt{job\_task\_scam}, \texttt{investment}, \texttt{loan\_debt}, \texttt{prize\_lottery}, \texttt{social\_impersonation} và \texttt{other\_scam}. Mỗi lớp ánh xạ trực tiếp về một trong bốn nhóm gốc của tài liệu định nghĩa để báo cáo ở cả hai mức chi tiết và mức nhóm; nhóm mã độc (3.4) không tách thành lớp riêng vì là phương thức tấn công (\texttt{.apk}) thay vì kịch bản và chỉ có khoảng 4 mẫu.
+    \item \textbf{Tầng 2 tiếng Anh (6 lớp):} Bao gồm \texttt{banking\_finance}, \texttt{gov\_utility\_services}, \texttt{delivery\_logistics}, \texttt{prize\_lottery}, \texttt{social\_impersonation} và \texttt{other\_scam}. Ba lớp việc làm ảo, đầu tư và vay nợ không tách riêng do bộ IMC25 hầu như không có mẫu dữ liệu tương ứng và được gộp vào \texttt{other\_scam}.
+\end{itemize}
 
 \subsection{Hiện thực mô hình}
+
 \subsubsection{Tiền xử lý văn bản}
+Hàm \texttt{clean\_text} (\texttt{src/scam\_baseline/data/clean.py}) thực hiện chuẩn hóa Unicode NFC, giải mã HTML và gom khoảng trắng thừa. Trên dữ liệu tiếng Việt lúc suy luận, hàm \texttt{mask\_vi} (\texttt{src/scam\_baseline/data/masking.py}) tái hiện chính xác logic che thông tin của trình crawl (\texttt{mask\_pii}, được kiểm thử đồng nhất bằng unit test): giữ nguyên URL để bảo toàn dấu hiệu tên miền độc hại, đồng thời chuyển số tài khoản, số điện thoại, số tiền, giờ, ngày và số dài $\ge 6$ chữ số thành \texttt{[NUMBER]}, \texttt{[MONEY]}, \texttt{[TIME]}, \texttt{[DATE]}. Đo đạc thực nghiệm chứng minh che thông tin giúp mô hình nhận diện chính xác kịch bản lừa đảo vay vốn viết với số thật (từ dự đoán nhầm \texttt{ham} chuyển sang đúng \texttt{scam}) mà không làm thay đổi tỷ lệ báo nhầm tin thật ($1,03\%$ trên \texttt{vie\_sms\_holdout}), dù có đánh đổi làm độ phủ lớp \texttt{spam} giảm từ $76,2\%$ xuống $57,5\%$.
 
 \subsubsection{Chia tập dữ liệu theo khuôn tin}
+Trước khi cải tiến, kiểm toán phát hiện \textbf{80\%} tin lừa đảo trong tập test của Tuấn có mẫu gần trùng cùng khuôn trong tập train. Đồ án giải quyết triệt để bằng chuỗi thuật toán cấu trúc dữ liệu và giải thuật trong \texttt{dedup.py} và \texttt{family.py}:
+\begin{enumerate}
+    \item \textbf{Khử trùng lặp 3 tầng (\texttt{dedup.py}):} Khóa trùng chính xác $\rightarrow$ khóa mẫu che thực thể $\rightarrow$ tìm kiếm lân cận mờ trong độ phức tạp gần tuyến tính $O(N)$ bằng cách tính \textbf{SimHash 64-bit} (hàm băm \texttt{blake2b} trên 4-gram ký tự), chia thành 4 băng 16-bit (LSH buckets) để lọc ứng viên có tỷ lệ độ dài $\ge 0,80$, kiểm chứng bằng \texttt{SequenceMatcher} ($\ge 0,95$) và hợp nhất bằng cấu trúc \textbf{Union-Find} (nén đường dẫn và hợp nhất theo hạng).
+    \item \textbf{Gom họ khuôn tin (\texttt{family.py}):} Sau khi chuẩn hóa bỏ dấu và xóa thẻ giữ chỗ/URL/số, mỗi tin được tách thành tập 3-gram từ (\textit{shingles}); các cặp có độ tương đồng Jaccard $\ge 0,5$ (bỏ qua 3-gram quá phổ biến xuất hiện $> 200$ lần qua \texttt{MAX\_POSTING = 200}) được nối thành thành phần liên thông bằng Union-Find.
+    \item \textbf{Phân chia không rò rỉ (\texttt{split.py}, \texttt{tier2.py}):} Tầng 1 giữ nguyên tập test gốc của Tuấn để đối chiếu khách quan và loại $199$ dòng cùng khuôn khỏi tập train (``cách B'', giảm rò rỉ về \textbf{0}); toàn bộ các tập còn lại và dữ liệu tầng 2 áp dụng phân chia tham lam theo họ khuôn tin, đảm bảo mỗi lớp đều hiện diện ở \textit{train/validation/test} mà không khuôn nào cắt ngang ranh giới tập.
+\end{enumerate}
 
 \subsubsection{Trích xuất đặc trưng}
+Với các mô hình cổ điển (\texttt{src/scam\_baseline/models/classical.py}), văn bản sau làm sạch được vector hóa bằng \texttt{TfidfVectorizer} với \texttt{sublinear\_tf=True}, \texttt{min\_df=2}, \texttt{max\_df=0,995} và kiểu \texttt{float32}. Riêng Linear SVM dùng \texttt{FeatureUnion} ghép hai nhánh song song: \texttt{word\_tfidf} ($1\text{--}2$ gram) và \texttt{char\_tfidf} ($3\text{--}5$ gram trong biên từ \texttt{char\_wb}), tạo ra không gian đặc trưng tối đa $350.000$ chiều ở tầng 1 song ngữ ($150.000$ từ + $200.000$ ký tự), $160.000$ chiều ở tầng 2 VI và $300.000$ chiều ở tầng 2 EN.
 
 \subsubsection{Naive Bayes}
+Cài đặt bằng \texttt{MultinomialNB} trên nhánh \texttt{word\_tfidf} với tham số \texttt{fit\_prior=False} (xác suất tiên nghiệm đồng đều giữa các lớp) để chống thiên vị lớp đa số, hệ số làm trơn Laplace $\alpha = 0,1$ ở tầng 1 song ngữ (tối đa $150.000$ đặc trưng) và $\alpha = 0,5$ ở tầng 2 VI/EN (tối đa $60.000$ / $120.000$ đặc trưng).
 
 \subsubsection{Support Vector Machine}
+Cài đặt bằng \texttt{LinearSVC(C=1,0, class\_weight="balanced", random\_state=42)} trên hợp nhất đặc trưng từ và ký tự. Để tránh hiện tượng quá khớp siêu tham số theo nhiễu trên tập kiểm định nhỏ ở tầng 2, toàn bộ siêu tham số của mô hình tầng 2 tiếng Việt và tầng 2 tiếng Anh được giữ nguyên theo cấu hình tầng 1 tương ứng mà không tinh chỉnh riêng.
 
 \subsubsection{CharCNN}
+Mạng CharCNN được tự xây dựng bằng PyTorch (\texttt{src/scam\_baseline/models/charcnn.py}) gồm từ điển ký tự tối đa $512$ ký tự, độ dài chuỗi $L = 256$, lớp nhúng $64$ chiều, 4 nhánh \texttt{Conv1d} với hạt nhân $\{3, 4, 5, 7\} \times 128$ kênh, \textit{Adaptive Max Pooling}, \texttt{Dropout(0,35)} và lớp tuyến tính đầu ra. Mô hình tối ưu hàm \textit{Cross-Entropy} có trọng số lớp cân bằng bằng \texttt{AdamW} ($\text{lr}=0,001$, $\text{weight\_decay}=10^{-4}$). Ở tầng 1 song ngữ dùng \texttt{batch\_size=64}, tối đa $30$ epoch, \texttt{patience=5} và \texttt{min\_epochs=5}; ở tầng 2 tiếng Việt ít mẫu dùng \texttt{batch\_size=32}, tối đa $60$ epoch, \texttt{patience=8}; ở tầng 2 tiếng Anh dùng \texttt{batch\_size=64}, tối đa $25$ epoch, \texttt{patience=4}. Hai lỗi quan trọng đã được phát hiện và sửa trong quá trình thử nghiệm là chuẩn hóa khóa cấu hình \texttt{learning\_rate} và bổ sung giai đoạn khởi động \texttt{min\_epochs} để tránh cơ chế dừng sớm theo $F_2$ chọn nhầm ngay epoch đầu tiên.
 
 \subsubsection{Quy tắc chọn mô hình}
+Nhằm đảm bảo tính khách quan khoa học, tiêu chí chọn mô hình được cố định trong tệp cấu hình YAML trước khi chạy đánh giá:
+\begin{itemize}
+    \item \textbf{Tầng 1:} Chọn mô hình có giá trị $F_2$ của lớp \texttt{scam} cao nhất trên tập \textit{validation} (nếu hòa thì xét $\text{Macro-}F_1$).
+    \item \textbf{Tầng 2 (VI và EN):} Chọn mô hình có $\text{Macro-}F_1$ trung bình cao nhất qua kiểm định chéo 5 lượt theo khuôn tin (\textit{5-fold StratifiedGroupKFold CV}) trên \texttt{train + validation}; nếu chênh lệch nhỏ hơn một độ lệch chuẩn ($\sigma$) thì ưu tiên mô hình đơn giản hơn. Các tập \textit{test}, \textit{gold\_test} và \textit{external} chỉ dùng để báo cáo kết quả cuối cùng.
+\end{itemize}
 
 \subsubsection{Source code}
+Mã nguồn được tổ chức chuẩn gói Python (\texttt{pyproject.toml}, gói \texttt{scam\_baseline} trong \texttt{src/scam\_baseline/}) tách biệt rõ ràng giữa lõi thư viện, kịch bản huấn luyện/đánh giá (\texttt{scripts/}), cấu hình thí nghiệm (\texttt{configs/}), sổ tay tái lập trên Google Colab (\texttt{notebooks/}), ứng dụng demo (\texttt{demo/app.py}) và bộ kiểm thử tự động gồm $39$ ca kiểm thử đơn vị trong \texttt{tests/} bảo vệ các chức năng làm sạch, che thông tin, chống rò rỉ, chia khuôn tin và chuỗi suy luận.
 
 \subsection{Ghép hệ thống và demo}
+Sau khi lựa chọn được mô hình tối ưu ở từng thành phần riêng lẻ, toàn bộ chuỗi xử lý suy luận được hợp nhất trong lớp \texttt{ScamDetector} và hàm tiện ích \texttt{predict\_pipeline} tại tệp \texttt{src/scam\_baseline/predict.py}. Nhờ toàn bộ các mô hình được chọn đều là mô hình tuyến tính hoặc xác suất cổ điển (\texttt{LinearSVC} và \texttt{MultinomialNB}), gói triển khai demo (\texttt{demo\_bundle}) có kích thước gọn nhẹ, chạy hoàn toàn trên CPU mà không cần PyTorch hay GPU.
+
+\subsubsection*{Luồng xử lý suy luận đầu--cuối}
+Với một chuỗi tin nhắn văn bản đầu vào bất kỳ, hệ thống thực thi tuần tự năm bước như sau:
+\begin{enumerate}
+    \item \textbf{Làm sạch và kiểm tra rỗng:} Hàm \texttt{clean\_text} chuẩn hóa Unicode NFC, giải mã ký tự HTML và thu gọn khoảng trắng. Nếu chuỗi sau khi làm sạch bị rỗng, hệ thống trả về \texttt{label = None} kèm ghi chú \textit{``Tin rỗng.''}.
+    \item \textbf{Nhận diện ngôn ngữ (\texttt{langid}):} Bộ phân loại Naive Bayes trên cụm 1--3 ký tự dự đoán ngôn ngữ của tin nhắn là tiếng Việt (\texttt{vi}) hay tiếng Anh (\texttt{en}) kèm độ tin cậy \texttt{language\_confidence}.
+    \item \textbf{Chuẩn hóa và che thông tin theo ngôn ngữ:} Nếu là tiếng Việt, hàm \texttt{mask\_vi} thay thế số điện thoại, số tài khoản, số tiền, ngày, giờ bằng các thẻ \texttt{[NUMBER]}, \texttt{[MONEY]}, \texttt{[DATE]}, \texttt{[TIME]} (nhưng giữ nguyên URL) để đồng bộ với dữ liệu huấn luyện; nếu là tiếng Anh, hàm \texttt{normalize\_en\_placeholders} chuẩn hóa thành \texttt{<URL>}, \texttt{<PHONE>}, \texttt{<EMAIL>}, \texttt{<NUMBER>}.
+    \item \textbf{Phân loại Tầng 1 và định tuyến Tầng 2:} Mô hình Linear SVM song ngữ chấm điểm ba lớp \texttt{legitimate}, \texttt{spam}, \texttt{scam} và tính độ chênh lệch hai điểm cao nhất (\texttt{label\_margin}). Nếu kết quả là \texttt{scam}, hệ thống tiếp tục đưa vào mô hình Tầng 2 tương ứng với ngôn ngữ (\texttt{tier2\_vi} gồm 9 lớp; \texttt{tier2\_en} gồm 6 lớp, tự động nạp khi tệp mô hình tồn tại) để xác định loại hình lừa đảo, nhóm định nghĩa và khuyến nghị an toàn.
+    \item \textbf{Giải thích đặc trưng và lớp cảnh báo an toàn bằng luật:} Tích $x_j \cdot w_{c,j}$ trên nhánh \texttt{word\_tfidf} trích xuất tối đa 6 từ/cụm từ đóng góp dương lớn nhất vào dự đoán (\texttt{tier1\_top\_words}, \texttt{tier2\_top\_words}). Đồng thời, biểu thức chính quy \texttt{TRANSFER\_REQUEST\_RE} kiểm tra dấu hiệu yêu cầu chuyển tiền hoặc mượn tiền để gắn thêm cảnh báo trong \texttt{warnings} mà \textbf{tuyệt đối không thay đổi nhãn dự đoán của mô hình}.
+\end{enumerate}
+
+\subsubsection*{Đặc tả đầu vào, đầu ra và đóng gói mô hình}
+Đầu vào của \texttt{ScamDetector.predict(text)} là một chuỗi ký tự thô (\texttt{str}). Đầu ra là một từ điển (\texttt{dict}) có cấu trúc cố định gồm 20 khóa được mô tả tại Bảng~\ref{tab:predict_schema}. Toàn bộ 4 tệp trọng số \texttt{.joblib} cùng mã nguồn dự đoán được đóng gói tự động bằng \texttt{scripts/package\_demo.py} (tổng dung lượng 4 mô hình khoảng $18,4$~MB). Trên máy tính cá nhân sử dụng CPU, thời gian nạp cả 4 mô hình một lần mất khoảng $10$~giây và tốc độ suy luận trung bình đạt khoảng $0,15$~giây cho mỗi tin nhắn.
+
+\begin{table}[h!]
+\centering
+\caption{Đặc tả cấu trúc dữ liệu đầu ra cố định của \texttt{ScamDetector.predict}}
+\label{tab:predict_schema}
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Tên khóa} & \textbf{Kiểu dữ liệu} & \textbf{Ý nghĩa và vai trò hiển thị} \\
+\midrule
+\texttt{input} & \texttt{str} & Chuỗi tin nhắn gốc người dùng nhập vào. \\
+\texttt{language}, \texttt{language\_confidence} & \texttt{str}, \texttt{float} & Ngôn ngữ nhận diện (\texttt{vi} / \texttt{en}) và xác suất dự đoán. \\
+\texttt{label}, \texttt{label\_vi} & \texttt{str} $\mid$ \texttt{None} & Nhãn tầng 1 (\texttt{legitimate} / \texttt{spam} / \texttt{scam}) và tên tiếng Việt hiển thị. \\
+\texttt{label\_scores}, \texttt{label\_margin} & \texttt{dict}, \texttt{float} & Điểm \texttt{decision\_function} từng lớp (không phải xác suất \%) và độ chênh 2 lớp đầu (nếu $< 0,3$ hệ thống báo phân vân). \\
+\texttt{tier1\_top\_words} & \texttt{list[(str, float)]} & Các từ/cụm từ đẩy mô hình về nhãn tầng 1 đã chọn. \\
+\texttt{scam\_type}, \texttt{scam\_type\_vi} & \texttt{str} $\mid$ \texttt{None} & Loại hình lừa đảo tầng 2 (chỉ có giá trị khi \texttt{label == "scam"}). \\
+\texttt{scam\_group}, \texttt{scam\_group\_vi} & \texttt{str} $\mid$ \texttt{None} & Nhóm thủ đoạn cha theo khung định nghĩa chuẩn. \\
+\texttt{scam\_type\_scores}, \texttt{scam\_type\_margin} & \texttt{dict}, \texttt{float} $\mid$ \texttt{None} & Điểm SVM tầng 2 và độ chênh giữa 2 loại cao điểm nhất. \\
+\texttt{tier2\_top\_words} & \texttt{list[(str, float)]} & Các từ/cụm từ đặc trưng cho loại hình lừa đảo đã chọn. \\
+\texttt{advice} & \texttt{str} $\mid$ \texttt{None} & Khuyến nghị phòng tránh tương ứng với loại hình lừa đảo. \\
+\texttt{warnings}, \texttt{notes} & \texttt{list[str]} & Cảnh báo yêu cầu chuyển/mượn tiền bằng luật và ghi chú hệ thống. \\
+\texttt{tier1\_text}, \texttt{tier2\_text} & \texttt{str} & Văn bản thực tế sau khi làm sạch và che thông tin đưa vào mô hình (dùng kiểm tra kỹ thuật). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection*{Giao diện Gradio và kết quả kiểm thử thực tế}
+Giao diện demo được xây dựng bằng thư viện Gradio (\texttt{demo/app.py}) với bố cục hai cột: cột nhập liệu bên trái tích hợp 7 kịch bản kiểm thử bấm chọn nhanh, cột kết quả bên phải hiển thị thẻ nhãn theo mã màu (xanh lục cho tin bình thường, vàng hổ phách cho tin rác, đỏ cho lừa đảo), thanh cảnh báo khi độ chênh lệch \texttt{margin} $< 0,3$ ở cả hai tầng, hộp khuyến nghị, danh sách từ khóa đóng góp, bảng điểm hàm quyết định SVM và ngăn thông tin kỹ thuật dạng đóng mở.
+
+Bảng~\ref{tab:demo_7_cases} ghi lại kết quả thực nghiệm khi chạy trực tiếp 7 kịch bản tin nhắn mẫu cùng 2 ca kiểm tra biên (ô nhập rỗng và thẻ HTML \texttt{<b>xin chao</b>}) trên bộ 4 mô hình thật:
+
+\begin{table}[h!]
+\centering
+\caption{Kết quả kiểm thử thực tế của hệ thống ghép 4 mô hình trên bộ kịch bản mẫu}
+\label{tab:demo_7_cases}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm} c l l X}
+\toprule
+\textbf{Tin nhắn kiểm thử (rút gọn)} & \textbf{Ngôn ngữ} & \textbf{Tầng 1 (Margin)} & \textbf{Tầng 2 (Margin)} & \textbf{Từ khóa nổi bật / Ghi chú} \\
+\midrule
+1. \textit{``Mai 8h họp nhóm ở thư viện nhé, nhớ mang laptop''} & \texttt{vi} (100\%) & \texttt{legitimate} (1,78) & -- & \texttt{nhé}, \texttt{mang}, \texttt{mai}, \texttt{laptop}. \\
+2. \textit{``Flash sale! 50\% off all shoes... Reply STOP to opt out''} & \texttt{en} (100\%) & \texttt{spam} (1,29) & -- & \texttt{sale}, \texttt{now}, \texttt{stop}, \texttt{shop}, \texttt{reply stop}. \\
+3. \textit{``Vietcombank thong bao: Tai khoan... vcb-xacminh.top''} & \texttt{vi} (100\%) & \texttt{scam} (1,15) & \texttt{banking\_finance} (1,39) & \texttt{top}, \texttt{bi}, \texttt{tai}, \texttt{khoa}, \texttt{thong}. \\
+4. \textit{``Tuyen CTV lam viec tai nha... Zalo 0901234567''} & \texttt{vi} (100\%) & \texttt{scam} (1,00) & \texttt{job\_task\_scam} (1,59) & \texttt{zalo}, \texttt{money money}, \texttt{chi can}. \\
+5. \textit{``USPS: your package is on hold... usps-redelivery.top''} & \texttt{en} (100\%) & \texttt{scam} (3,17) & \texttt{delivery\_logistics} (2,11) & \texttt{due}, \texttt{on hold}, \texttt{package is}. \\
+6. \textit{``Mẹ ơi con đang cấp cứu, chuyển giúp con 5 triệu...''} & \texttt{vi} (100\%) & \texttt{legitimate} (1,14) & -- & Kích hoạt cảnh báo chuyển tiền trong \texttt{warnings}. \\
+7. \textit{``Your OTP is 482913. Do not share it with anyone.''} & \texttt{en} (100\%) & \texttt{scam} (1,82) & \texttt{other\_scam} (0,41) & Ca máy đoán sai (minh họa hạn chế). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai ca đặc biệt ở cuối Bảng~\ref{tab:demo_7_cases} minh họa rõ cách hệ thống xử lý giới hạn thực tế: ở ca số 6 (lừa đảo giọng người thân), mô hình văn bản đoán là \texttt{legitimate} vì lời văn giống hệt tin nhắn thật, nhưng lớp luật an toàn vẫn kích hoạt cảnh báo nhắc người dùng gọi điện xác minh; trong khi ca số 7 là tin OTP tiếng Anh ngắn không kèm tên thương hiệu khiến mô hình bị nhầm sang \texttt{scam} do sự xuất hiện của các cụm từ thường gặp trong kịch bản lừa đảo OTP (\texttt{share it}, \texttt{do not}, \texttt{otp is}). Với các ca kiểm tra biên kỹ thuật, ô nhập rỗng trả về thông báo nhắc nhập liệu không phát sinh lỗi và chuỗi chứa mã HTML (\texttt{<b>xin chao</b>}) được thoát ký tự an toàn, không làm vỡ bố cục trang web.
+
+\begin{mdframed}[linecolor=gray!60,backgroundcolor=gray!6]
+\textbf{[Ghi chú chờ bổ sung hình ảnh và phân tích UI]} Sau khi chốt xong giao diện Gradio cuối cùng, cần chụp ảnh màn hình các kịch bản chạy thực tế (tối thiểu gồm: giao diện tổng thể ở chế độ sáng/tối, ca tin lừa đảo tiếng Việt có Tầng 2, ca tin lừa đảo tiếng Anh qua Tầng 2 EN, và ca tin mượn tiền kích hoạt cảnh báo luật), lưu vào thư mục \texttt{report/Images/}, sau đó mở khóa khối hình bên dưới và bổ sung 1--2 đoạn nhận xét về trải nghiệm hiển thị trực quan (bố cục, mã màu cảnh báo, tính dễ đọc của giải thích từ khóa và thông báo phân vân).
+\end{mdframed}
+
+% TODO: Chèn ảnh chụp giao diện Gradio sau khi chốt UI cuối cùng
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.95\textwidth]{Images/demo_gradio_scam_vi.png}
+%     \caption{Giao diện demo Gradio khi phân loại tin nhắn lừa đảo tiếng Việt (kèm phân loại tầng 2, từ khóa đặc trưng và khuyến nghị)}
+%     \label{fig:demo_gradio_vi}
+% \end{figure}
+%
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.95\textwidth]{Images/demo_gradio_warning_en.png}
+%     \caption{Minh họa cảnh báo yêu cầu chuyển tiền bằng luật và phân loại tầng 2 tiếng Anh trên giao diện Gradio}
+%     \label{fig:demo_gradio_extra}
+% \end{figure}
+
 

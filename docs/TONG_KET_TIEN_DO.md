@@ -1,6 +1,6 @@
 # Tổng kết tiến độ đồ án – Phát hiện tin nhắn lừa đảo song ngữ Việt–Anh
 
-Cập nhật: **26/11/2026** · Nhánh: `bilingual-meta-features` (commit `c35666f`)
+Cập nhật: **02/12/2026** (nhật ký tiến độ chi tiết; bản tổng quan mới nhất và phân công báo cáo ở [`TONG_QUAN_DU_AN.md`](TONG_QUAN_DU_AN.md)) · Nhánh: `bilingual-meta-features`
 
 Tài liệu chi tiết: [`NHAT_KY_THAY_DOI_DU_LIEU.md`](NHAT_KY_THAY_DOI_DU_LIEU.md) (dữ liệu, kết quả),
 [`rerank_experiment.md`](rerank_experiment.md) (thí nghiệm kết hợp model),
@@ -9,30 +9,32 @@ Chuẩn gán nhãn: [`definition_of_ham_spam_scam.md`](../definition_of_ham_spam
 
 ---
 
-## 1. Hệ thống dự kiến
+## 1. Hệ thống hoàn chỉnh
 
-```
+```text
 Tin nhắn
    │
    ▼
 Tầng 1: Linear SVM song ngữ ──► ham / spam → dừng
    │ scam
    ▼
-Nhận diện ngôn ngữ ──► tiếng Việt → Tầng 2 VI: loại scam (7 loại)     [đang làm]
-                    └► tiếng Anh  → Tầng 2 EN (bổ sung sau)           [chưa làm]
+Nhận diện ngôn ngữ ──► tiếng Việt → Tầng 2 VI: Linear SVM (9 loại scam)     ✅
+                    └► tiếng Anh  → Tầng 2 EN: Linear SVM (6 loại scam)     ✅ (30/11)
    │
    ▼
-Demo Gradio: nhãn + loại scam + các từ khiến model nghi ngờ           [chưa làm]
+Demo Gradio: nhãn + loại scam + từ khiến model nghi ngờ + margin + cảnh báo [đang làm]
 ```
 
 | Phần | Trạng thái |
 |---|---|
-| Dữ liệu (nhãn, chia tập, external) | ✅ Đã chốt |
-| Tầng 1 (ham / spam / scam) | ✅ **Linear SVM song ngữ** |
-| Tầng 2 tiếng Việt | ⬜ Sắp làm |
-| Tầng 2 tiếng Anh | ⬜ Sau khi tầng 2 VI ổn |
-| Demo | ⬜ Sau tầng 2 |
-| Phân tích lỗi, báo cáo, slide | ⬜ |
+| Dữ liệu (nhãn, chia tập, external, crawl 3 đợt) | ✅ Đã chốt |
+| Tầng 1 (ham / spam / scam) | ✅ **Linear SVM song ngữ** (Colab 28/11) |
+| Nhận diện ngôn ngữ (`vi` / `en`) + `predict_pipeline` | ✅ Đã chốt (test 99,50%) |
+| Tầng 2 tiếng Việt (9 loại) | ✅ **Linear SVM** (CV 79,5 ± 4,6; Colab 28/11) |
+| Tầng 2 tiếng Anh (6 loại) | ✅ **Linear SVM** (CV 82,0 ± 1,2; gold 83,7; Colab 30/11) |
+| Phân tích lỗi (tầng 1, tầng 2 VI/EN) | ✅ Đã chốt (`PHAN_TICH_LOI.md`, `reports/tier2_en/summary.md`) |
+| Giao diện demo (Gradio) | ⬜ Đang làm (lõi `demo_bundle` + `demo/README.md` xong) |
+| Báo cáo LaTeX (`report/`) + Slide | ⬜ Đã dựng khung sườn LaTeX, đang viết (`TONG_QUAN_DU_AN.md` mục 7) |
 
 ---
 
@@ -106,7 +108,8 @@ Phát hiện đáng chú ý:
 | Chấm tập lừa đảo VI đầy đủ | `scripts/score_vi_crawl_full.py` |
 | So sánh + chọn tầng 1 | `scripts/compare_tier1.py` → `reports/tier1/` |
 | Thí nghiệm rerank | `scripts/rerank_experiment.py` → `reports/rerank/` |
-| Train 3 model trên Kaggle/Colab | `notebooks/tier1_compare_colab.ipynb` + `bilingual-scam-colab.zip` |
+| Train cả 2 tầng trên Colab (Tầng 1 + Tầng 2 VI) | `notebooks/colab_tier1_tier2.ipynb` + `bilingual-scam-colab.zip` |
+| Train Tầng 2 tiếng Anh trên Colab | `notebooks/colab_tier2_en.ipynb` + `tier2-en-colab.zip` |
 
 Model trên máy: `artifacts/<thiết lập>/{svm,naive_bayes}/model.joblib`, `artifacts/<thiết lập>/charcnn/model.pt`
 (SVM song ngữ ≈ 7,5 MB). `artifacts/` và `reports/` không vào git.
@@ -123,14 +126,14 @@ Model trên máy: `artifacts/<thiết lập>/{svm,naive_bayes}/model.joblib`, `a
 
 | # | Việc | Ai | Ghi chú |
 |---|---|---|---|
-| 1 | **Tầng 2 tiếng Việt** | Agent | 🟡 27/11: 9 lớp đã áp, code xong, **chọn SVM** (CV 81,8). Còn: quy tắc nhà mạng, 2 thí nghiệm social, train model cuối. Nhật ký: [`NHAT_KY_TANG2.md`](NHAT_KY_TANG2.md) |
+| 1 | **Tầng 2 tiếng Việt** | Agent | ✅ 28/11: 9 lớp đã chốt, **chọn SVM** (CV 79,5 ± 4,6; test 76,1; Colab 28/11). Nhật ký: [`NHAT_KY_TANG2.md`](NHAT_KY_TANG2.md) |
 | 2 | **Bộ nhận diện ngôn ngữ** (vi / en, kể cả tiếng Việt không dấu) | Agent | ✅ 27/11: test 99,5%, bỏ dấu 97,5% (`reports/langid/summary.md`) |
-| 3 | **Đánh giá cả chuỗi** tầng 1 → tầng 2 | Agent (code sẵn) + người dùng crawl đợt 3 | 🟡 28/11: đợt 3 duyệt sơ bộ (AI) còn 9 tin (`data/review/vi_crawl_run3_reviewed.csv`, chờ người dùng xác nhận); tầng 2 đúng 6/9, cả chuỗi 5/9 ([`PHAN_TICH_LOI.md`](PHAN_TICH_LOI.md) mục 7) |
-| 4 | **Demo Gradio** + thư mục `demo/` tự chạy được | **Thành viên khác**; agent viết `predict_pipeline` | 🟡 27/11: `predict_pipeline` + `demo_bundle.zip` xong (`demo/README.md`); còn giao diện Gradio |
-| 5 | **Phân tích lỗi** | Agent | ✅ 28/11: [`PHAN_TICH_LOI.md`](PHAN_TICH_LOI.md), `scripts/error_analysis.py`. Chờ người dùng quyết sửa quy tắc 1 (mục 6.2) |
-| 6 | **Tầng 2 tiếng Anh** (phương án B) | Người dùng rà ~313 tin, agent train | 📌 **Việc cần làm 30/11** – kế hoạch ở mục 3.1b |
-| 7 | Meta-features cho SVM | Agent | ⬜ Tùy chọn, nếu còn thời gian |
-| 8 | **Báo cáo + slide** | **Thành viên khác** | ⬜ Viết được chương dữ liệu, tầng 1, phần lớn tầng 2 |
+| 3 | **Đánh giá cả chuỗi** tầng 1 → tầng 2 | Agent + người dùng crawl đợt 3 | ✅ 28/11: đợt 3 còn 9 tin (`data/raw/vi_crawl_tier2_external.csv`); tầng 2 đúng 6/9, cả chuỗi 5/9 (`reports/tier2_vi/summary.md`, [`PHAN_TICH_LOI.md`](PHAN_TICH_LOI.md) mục 7) |
+| 4 | **Demo Gradio** + thư mục `demo/` tự chạy được | **Thành viên khác**; agent viết `predict_pipeline` | 🟡 `predict_pipeline` + `package_demo.py` xong (hỗ trợ cả tầng 2 EN; [`demo/README.md`](../demo/README.md)); còn giao diện Gradio |
+| 5 | **Phân tích lỗi** | Agent | ✅ 28/11: [`PHAN_TICH_LOI.md`](PHAN_TICH_LOI.md), `scripts/error_analysis.py` |
+| 6 | **Tầng 2 tiếng Anh** (phương án B) | Người dùng rà ~313 tin, agent train | ✅ 30/11: 6 lớp, **chốt SVM** (CV 82,0 ± 1,2; gold 83,7; SmishX 56,3). Chi tiết: `reports/tier2_en/summary.md` |
+| 7 | Meta-features cho SVM | Agent | ✖ Đã loại (không giúp cải thiện; xem [`GIAI_THICH_TANG2_VA_META_FEATURES.md`](GIAI_THICH_TANG2_VA_META_FEATURES.md)) |
+| 8 | **Báo cáo + slide** | **Cả nhóm** | 🟡 Khung LaTeX ở `report/`, phân công chi tiết tại [`TONG_QUAN_DU_AN.md`](TONG_QUAN_DU_AN.md) mục 7; còn viết nội dung & làm slide |
 
 ### 3.1 Tầng 2 tiếng Việt – đã thống nhất
 - **Chỉ tiếng Việt**; tin tiếng Anh dừng ở ham/spam/scam cho tới khi có việc 6.

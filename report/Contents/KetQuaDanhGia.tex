@@ -1,45 +1,412 @@
 \section{Kết quả và đánh giá}
+Chương này trình bày hệ thống các độ đo và giao thức đánh giá áp dụng xuyên suốt đồ án, đồng thời báo cáo chi tiết kết quả thực nghiệm của bộ nhận diện ngôn ngữ và các mô hình ở tầng 1 (bản chính thức chạy trên Google Colab ngày 28/11/2026).
+
 \subsection{Các độ đo đánh giá}
+Trong bài toán phát hiện tin nhắn lừa đảo với dữ liệu mất cân bằng lớp và chi phí sai sót bất đối xứng, việc chỉ dùng một chỉ số đơn lẻ như độ chính xác tổng thể sẽ gây đánh giá sai lệch. Hệ thống đánh giá của đồ án (\texttt{src/scam\_baseline/evaluation.py}) cố định bộ chỉ số và quy tắc chọn mô hình \textbf{trước khi xem kết quả trên tập kiểm thử (\textit{test}) và tập ngoài miền (\textit{external})}.
+
+Với mỗi lớp $c \in \mathcal{C}$, gọi $TP_c$, $FP_c$ và $FN_c$ lần lượt là số mẫu dương tính thật, dương tính giả và âm tính giả của lớp $c$.
+
 \subsubsection{Độ chính xác (Accuracy)}
+Độ chính xác tổng thể (\textit{Accuracy}) đo tỷ lệ mẫu được dự đoán đúng trên toàn bộ $N$ mẫu:
+\begin{equation}
+\text{Accuracy} = \frac{1}{N} \sum_{c \in \mathcal{C}} TP_c.
+\end{equation}
+\textbf{Hạn chế khi chọn mô hình:} Khi phân bố lớp mất cân bằng mạnh (chẳng hạn tập ngoài miền tiếng Việt \texttt{vie\_sms\_holdout} có hơn $94\%$ tin bình thường), một bộ phân loại tầm thường đoán mọi tin đều là \texttt{legitimate} vẫn đạt Accuracy trên $94\%$ nhưng bỏ sót toàn bộ tin lừa đảo. Vì vậy, đồ án chỉ dùng Accuracy làm chỉ số tham khảo phụ, tuyệt đối không dùng làm tiêu chí chọn mô hình.
 
 \subsubsection{Độ chuẩn xác (Precision)}
+Độ chuẩn xác (\textit{Precision}) của lớp $c$ đo tỷ lệ dự đoán đúng trong số các tin được mô hình gán nhãn $c$:
+\begin{equation}
+P_c = \frac{TP_c}{TP_c + FP_c}.
+\end{equation}
+Đối với lớp mục tiêu \texttt{scam} ở tầng 1, Precision phản ánh mức độ đáng tin cậy mỗi khi hệ thống phát cảnh báo lừa đảo. Song song với Precision, đồ án theo dõi trực tiếp \textbf{tỷ lệ báo nhầm (\textit{False Positive Rate -- FPR})} trên nhóm tin không phải lừa đảo:
+\begin{equation}
+\text{FPR}_{\text{scam}} = \frac{FP_{\text{scam}}}{N_{\text{non-scam}}},
+\end{equation}
+nhằm đóng vai trò ``phanh an toàn'', ngăn các mô hình đánh đổi quá nhiều báo nhầm để kéo cao độ phủ.
 
 \subsubsection{Độ phủ (Recall)}
+Độ phủ (\textit{Recall}) của lớp $c$ đo tỷ lệ mẫu thực sự thuộc lớp $c$ được mô hình bắt trúng:
+\begin{equation}
+R_c = \frac{TP_c}{TP_c + FN_c}.
+\end{equation}
+Trong bài toán phát hiện tin nhắn lừa đảo, $1 - R_{\text{scam}}$ chính là tỷ lệ lừa đảo bị lọt qua bộ lọc. Mỗi tin nhắn lừa đảo bị bỏ sót (\textit{False Negative}) có thể dẫn tới thiệt hại tài chính trực tiếp cho người dùng, do đó $R_{\text{scam}}$ là đại lượng có mức ưu tiên đặc biệt cao ở tầng 1.
 
 \subsubsection{F1-Score và Macro-F1}
+Chỉ số $F_1$ của từng lớp $c$ là trung bình điều hòa giữa Precision và Recall:
+\begin{equation}
+F_{1, c} = \frac{2 P_c R_c}{P_c + R_c}.
+\end{equation}
+Để tổng hợp hiệu năng đa lớp trên $K = |\mathcal{C}|$ lớp, đồ án sử dụng hai biến thể cùng với hệ số tương quan Matthews (\textit{MCC}):
+\begin{equation}
+\text{Macro-}F_1 = \frac{1}{K} \sum_{c \in \mathcal{C}} F_{1, c}, \qquad
+\text{Weighted-}F_1 = \sum_{c \in \mathcal{C}} \frac{N_c}{N} F_{1, c}.
+\end{equation}
+\begin{itemize}
+    \item \textbf{Macro-$F_1$:} Coi mọi lớp có trọng số bằng nhau ($1/K$), không phụ thuộc vào số lượng mẫu $N_c$. Nếu một mô hình chỉ đoán giỏi các lớp lớn và bỏ rơi các lớp nhỏ, Macro-$F_1$ sẽ sụt giảm mạnh. Đây là \textbf{tiêu chí chính để chọn mô hình ở tầng 2} (9 lớp tiếng Việt và 6 lớp tiếng Anh) và làm tiêu chí phụ phân thắng bại (\textit{tie-breaker}) ở tầng 1.
+    \item \textbf{Weighted-$F_1$ và MCC:} \textit{Weighted-$F_1$} đánh trọng số theo kích thước lớp, phản ánh hiệu năng trung bình theo phân bố tập dữ liệu. \textit{Matthews Correlation Coefficient} ($\text{MCC} \in [-1, +1]$) xét đồng thời toàn bộ ma trận nhầm lẫn đa lớp, chỉ đạt giá trị cao khi mô hình dự đoán tốt trên cả lớp đa số lẫn thiểu số.
+\end{itemize}
 
 \subsubsection{F2-Score}
+Để lượng hóa sự bất đối xứng chi phí giữa bỏ sót lừa đảo ($FN$) và báo nhầm ($FP$), đồ án dùng tổng quát hóa $F_\beta$:
+\begin{equation}
+F_\beta = \frac{(1 + \beta^2) \cdot P \cdot R}{\beta^2 \cdot P + R}.
+\end{equation}
+Với tham số $\beta = 2$ (\texttt{SCAM\_F\_BETA = 2.0}), Recall có trọng số gấp đôi Precision:
+\begin{equation}
+F_2 = \frac{5 \cdot P_{\text{scam}} \cdot R_{\text{scam}}}{4 \cdot P_{\text{scam}} + R_{\text{scam}}}.
+\end{equation}
+Do hệ số $4$ đặt lên $P_{\text{scam}}$ ở mẫu số, sự sụt giảm Recall bị phạt nặng hơn so với sụt giảm Precision cùng mức độ. Theo quy tắc lựa chọn cố định trước khi thực nghiệm, \textbf{mô hình thắng ở tầng 1 là mô hình có $F_2$ lớp \texttt{scam} cao nhất trên tập \textit{validation}} (nếu hòa thì xét tiếp $\text{Macro-}F_1$). Các tập \textit{test} và \textit{external} chỉ dùng để báo cáo khả năng tổng quát, tuyệt đối không dùng để chọn mô hình hay tinh chỉnh siêu tham số.
 
 \subsubsection{Kiểm định chéo theo khuôn tin}
+Một đóng góp kỹ thuật cốt lõi của đồ án là ngăn chặn \textit{rò rỉ dữ liệu theo khuôn tin} (\textit{template family leakage}): các tin nhắn được sinh từ cùng một mẫu kịch bản (chỉ thay tên ngân hàng, số tiền hoặc đường link, có độ tương đồng Jaccard trên tập cụm 3 từ $\ge 0,5$) được gom thành một họ bằng thuật toán Union-Find. Khi chia \textit{train / validation / test}, toàn bộ thành viên trong một họ khuôn tin chỉ được nằm ở đúng một phía.
+
+Ở tầng 2, do kích thước tập \textit{validation} đơn lẻ khá nhỏ (chỉ khoảng 86 tin cho 9 lớp tiếng Việt) nên điểm số từ một lần chia ngẫu nhiên dao động mạnh. Do đó, quy trình đánh giá sử dụng \textbf{kiểm định chéo phân tầng theo nhóm 5 lượt (\textit{5-fold StratifiedGroupKFold CV})} trên gộp \texttt{train + validation}, đảm bảo không có khuôn tin nào xuất hiện ở cả hai phía huấn luyện và kiểm định trong từng lượt:
+\begin{itemize}
+    \item Với mô hình \textbf{CharCNN}, phần dữ liệu huấn luyện trong mỗi fold lại được tách riêng 15\% số khuôn làm tập \textit{inner-validation} để dừng sớm, tuyệt đối không chạm vào phần kiểm định của fold đó.
+    \item \textbf{Quy tắc hòa $1\sigma$:} Nếu chênh lệch $\text{Macro-}F_1$ trung bình CV giữa hai mô hình nhỏ hơn một độ lệch chuẩn ($\sigma$), hai mô hình được xem là tương đương và ưu tiên mô hình đơn giản hơn.
+\end{itemize}
 
 \subsubsection{Khoảng tin cậy Wilson}
+Trên các tập dữ liệu thực tế ngoài miền quy mô nhỏ (như tập tin SMS lừa đảo tiếng Việt crawl 22 tin khuôn mới, hoặc các lớp ít mẫu có $n = 3\text{--}12$ ở tầng 2), khoảng tin cậy xấp xỉ chuẩn thông thường dễ bị lệch hoặc vượt quá biên $[0, 1]$. Vì vậy, mọi tỷ lệ Recall và FPR trên mẫu nhỏ đều được báo cáo kèm \textbf{khoảng tin cậy điểm Wilson 95\%} ($z = 1,96$)~\cite{wilson1927}:
+\begin{equation}
+\text{CI}_{95\%} = \frac{\hat{p} + \frac{z^2}{2n} \pm z \sqrt{\frac{\hat{p}(1 - \hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}},
+\end{equation}
+trong đó $\hat{p} = k / n$ là tỷ lệ quan sát được trên $n$ mẫu. Khoảng Wilson luôn nằm trọn trong $[0, 1]$ và phản ánh trung thực mức độ bất định thống kê khi cỡ mẫu $n$ nhỏ.
 
 \subsection{Kết quả nhận diện ngôn ngữ}
+Bộ nhận diện ngôn ngữ (\texttt{src/scam\_baseline/langid.py}) sử dụng mô hình Multinomial Naive Bayes ($\alpha = 0,1$) trên đặc trưng TF-IDF cụm 1--3 ký tự trong biên từ (\texttt{char\_wb}, tối đa $50.000$ đặc trưng). Trước khi học, hàm tiền xử lý xóa bỏ mọi thẻ giữ chỗ (\texttt{[NUMBER]}, \texttt{<URL>}, \dots), đường link, email và chữ số để triệt tiêu lối tắt nhận diện theo nguồn dữ liệu; đồng thời tập huấn luyện ($15.327$ tin) bổ sung bản \textbf{bỏ dấu tiếng Việt} cho $4.897$ tin tiếng Việt gốc nhằm nhận diện tốt tin nhắn không dấu.
+
+\begin{table}[h!]
+\centering
+\caption{Kết quả đánh giá bộ nhận diện ngôn ngữ trên các tập dữ liệu (đơn vị: \%)}
+\label{tab:langid_splits}
+\small
+\begin{tabular}{l r c c c c c}
+\toprule
+\textbf{Tập dữ liệu} & \textbf{Số tin} & \textbf{Accuracy} & \textbf{Recall VI} & \textbf{Recall EN} & \textbf{VI bỏ dấu} & \textbf{Tin ngắn ($\le 30$ ký tự)} \\
+\midrule
+Validation & 3.886 & 99,64 & 98,31 ($n=712$) & 99,94 ($n=3.174$) & 97,89 & 97,56 ($n=328$) \\
+Test & 3.394 & 99,50 & 97,70 ($n=565$) & 99,86 ($n=2.829$) & 97,52 & 96,74 ($n=184$) \\
+External test & 3.915 & 95,73 & 94,68 ($n=2.894$) & 98,73 ($n=1.021$) & 94,06 & 94,07 ($n=1.230$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Độ chính xác nhận diện ngôn ngữ phân rã theo từng nguồn dữ liệu}
+\label{tab:langid_sources}
+\small
+\begin{tabular}{l l r c}
+\toprule
+\textbf{Tập} & \textbf{Nguồn dữ liệu} & \textbf{Số tin} & \textbf{Accuracy (\%)} \\
+\midrule
+Validation & \texttt{imc25} (EN) & 2.431 & 99,92 \\
+Validation & \texttt{sms\_phishing} (EN) & 743 & 100,00 \\
+Validation & \texttt{spamscam\_train} (VI) & 283 & 99,65 \\
+Validation & \texttt{vie\_sms\_dev} (VI) & 429 & 97,44 \\
+\midrule
+Test & \texttt{imc25} (EN) & 2.102 & 99,86 \\
+Test & \texttt{sms\_phishing} (EN) & 727 & 99,86 \\
+Test & \texttt{spamscam\_test} (VI) & 565 & 97,70 \\
+\midrule
+External test & \texttt{smishx} (EN thật) & 1.021 & 98,73 \\
+External test & \texttt{vi\_crawl} (VI thật) & 24 & 100,00 \\
+External test & \texttt{vie\_sms\_holdout} (VI thật) & 2.870 & 94,63 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả tại Bảng~\ref{tab:langid_splits} và Bảng~\ref{tab:langid_sources} cho thấy mô hình đạt \textbf{99,50\%} trên tập \textit{test} và \textbf{97,52\%} ngay cả khi bỏ sạch dấu tiếng Việt. Độ chính xác trên tin thật tiếng Việt (\texttt{vi\_crawl}) đạt \textbf{100\%}. Ở nguồn \texttt{vie\_sms\_holdout} (94,63\%), phân tích các ca đoán nhầm (\texttt{reports/langid/summary.md}) chỉ ra nguyên nhân chính là trong tập tin nhắn thu thập tại Việt Nam vốn chứa các tin nhắn viết hoàn toàn bằng tiếng Anh (như mã OTP Grab, Telegram, Steam, Firebase hoặc câu ngắn kiểu \textit{``Thank you very much''}).
 
 \subsection{Kết quả tầng 1}
+Ở tầng 1 (\texttt{legitimate} / \texttt{spam} / \texttt{scam}), cả ba mô hình Naive Bayes, Linear SVM và CharCNN được huấn luyện và đối chiếu trên ba thiết lập dữ liệu: tiếng Việt riêng (\texttt{vietnamese\_balanced}), tiếng Anh riêng (\texttt{english\_balanced}) và song ngữ (\texttt{bilingual}).
+
 \subsubsection{Kết quả của mô hình Naive Bayes}
+Naive Bayes dùng đặc trưng TF-IDF từ 1--2 với tiên nghiệm đồng đều (\texttt{fit\_prior=False}). Trên tập \textit{validation}, mô hình đạt $F_2$ lớp \texttt{scam} là \textbf{79,6\%} (thiết lập tiếng Việt), \textbf{91,8\%} (tiếng Anh) và \textbf{92,3\%} (song ngữ).
+
+Ở thiết lập \textbf{song ngữ} (xem Bảng~\ref{tab:tier1_bilingual_detail}), trên tập \textit{test} ($3.394$ tin), Naive Bayes đạt $F_2$ lớp \texttt{scam} là \textbf{89,09\%} (Precision $95,21\%$, Recall $87,68\%$, $\text{Macro-}F_1 = 79,52\%$, $\text{MCC} = 0,749$). Tuy nhiên, khi đánh giá trên tin nhắn thật ngoài miền (\textit{external}), Naive Bayes song ngữ gặp sự cố nghiêm trọng ở nhánh tiếng Việt: chỉ bắt được \textbf{13,6\%} ($3/22$) tin SMS lừa đảo tiếng Việt khuôn mới và báo nhầm \textbf{2,3\%} tin \texttt{vie\_sms}; trên \texttt{SmishX} bắt được \textbf{77,9\%} với tỷ lệ báo nhầm \textbf{11,0\%}. Nguyên nhân là mô hình không sử dụng $n$-gram ký tự và phân bố từ vựng tiếng Anh áp đảo trong không gian 150.000 đặc trưng từ vựng song ngữ.
 
 \subsubsection{Kết quả của mô hình Support Vector Machine}
+Linear SVM sử dụng \texttt{FeatureUnion} kết hợp word $n$-gram (1--2) và character $n$-gram trong biên từ (3--5) cùng \texttt{class\_weight="balanced"}. Trên tập \textit{validation}, SVM đạt $F_2$ lớp \texttt{scam} cao nhất ở cả ba thiết lập: \textbf{92,1\%} (tiếng Việt), \textbf{93,8\%} (tiếng Anh) và \textbf{93,65\%} (song ngữ, $\text{Macro-}F_1 = 86,65\%$, $\text{MCC} = 0,872$).
+
+Trên thiết lập \textbf{song ngữ}, SVM đạt hiệu năng cân bằng và bền vững nhất qua tất cả các tập kiểm thử:
+\begin{itemize}
+    \item \textbf{Trên tập \textit{test} ($3.394$ tin, trong đó $2.062$ tin \texttt{scam}):} $F_2$ lớp \texttt{scam} đạt \textbf{91,90\%} (Precision \textbf{95,33\%}, Recall \textbf{91,08\%}), Accuracy \textbf{87,74\%}, $\text{Macro-}F_1$ \textbf{78,93\%}, $\text{MCC} = \mathbf{0,776}$, $\text{FPR}_{\text{scam}} = 6,91\%$.
+    \item \textbf{Trên tập \textit{external} tổng hợp ($3.917$ tin):} Accuracy đạt \textbf{94,64\%}, $\text{Macro-}F_1$ \textbf{83,88\%}, $\text{MCC} = \mathbf{0,811}$ và $\text{FPR}_{\text{scam}}$ chỉ \textbf{3,03\%}.
+    \item \textbf{Phân rã theo nguồn tin thật:} Trên tập crawl tiếng Việt sạch (22 tin SMS khuôn mới), SVM bắt trúng \textbf{19/22 (86,4\%)} (khoảng tin cậy Wilson 95\%: 67--95\%); tính chung toàn bộ SMS tiếng Việt thật qua 3 đợt crawl bắt được \textbf{35/39 (90\%)}; tỷ lệ báo nhầm trên 2.870 tin thật \texttt{vie\_sms\_holdout} là \textbf{1,0\%} (so với \textbf{0,1\%} ở mô hình tiếng Việt riêng). Trên tập \texttt{SmishX} tiếng Anh thật, SVM bắt được \textbf{84,7\%} với tỷ lệ báo nhầm \textbf{9,9\%}. Điểm yếu chính nằm ở tin lừa đảo qua Zalo/Messenger mang giọng điệu cá nhân (chỉ bắt 2/14).
+\end{itemize}
 
 \subsubsection{Kết quả của mô hình CharCNN}
+CharCNN đạt $F_2$ lớp \texttt{scam} trên \textit{validation} là \textbf{84,8\%} (tiếng Việt), \textbf{92,6\%} (tiếng Anh) và \textbf{92,93\%} (song ngữ). Trên tập \textit{test} song ngữ, CharCNN đạt $F_2 = \mathbf{92,03\%}$ (Precision $91,18\%$, Recall $92,24\%$, $\text{MCC} = 0,745$), gần ngang ngửa với SVM.
+
+Tuy nhiên, kết quả ngoài miền của CharCNN song ngữ lại bộc lộ hiện tượng kém bền vững rõ rệt: trên \textit{external} tổng hợp ($3.917$ tin), Accuracy giảm xuống còn \textbf{87,49\%}, $\text{Macro-}F_1$ đạt \textbf{73,41\%} và $\text{MCC} = 0,672$; trên tin SMS lừa đảo tiếng Việt khuôn mới chỉ bắt được \textbf{59,1\%} ($13/22$), trong khi tỷ lệ báo nhầm tăng gấp ba lần SVM (\textbf{3,2\%} trên \texttt{vie\_sms\_holdout} và \textbf{13,4\%} trên \texttt{SmishX}). Ngoài ra, kết quả CharCNN cũng có sự dao động nhẹ giữa các lần huấn luyện trên GPU (ví dụ $F_2$ test tiếng Việt dao động $62,6\%$ trên Kaggle so với $69,4\%$ trên Colab), trái ngược hoàn toàn với tính tất định $100\%$ của SVM.
 
 \subsubsection{So sánh và lựa chọn mô hình}
+Bảng~\ref{tab:tier1_all_setups} và Bảng~\ref{tab:tier1_bilingual_detail} tổng hợp số liệu đối chiếu đầy đủ của ba mô hình theo quy tắc chọn đã chốt trước ($F_2$ lớp \texttt{scam} cao nhất trên \textit{validation}).
+
+\begin{table}[h!]
+\centering
+\caption{So sánh ba mô hình tầng 1 trên ba thiết lập dữ liệu (đơn vị: \%, trừ MCC)}
+\label{tab:tier1_all_setups}
+\small
+\begin{tabular}{l l c c c c c}
+\toprule
+\textbf{Thiết lập} & \textbf{Mô hình} & \textbf{Val $F_2$} & \textbf{Test $P/R/F_2$ scam} & \textbf{Test MCC} & \textbf{External Recall} & \textbf{External FPR} \\
+\midrule
+Tiếng Việt & Naive Bayes & 79,6 & 78,9 / 68,3 / 70,2 & 0,558 & VI crawl 59,1 & \texttt{vie\_sms} 1,4 \\
+(\texttt{vi\_balanced}) & \textbf{Linear SVM} & \textbf{92,1} & 82,0 / 70,2 / 72,3 & 0,498 & VI crawl \textbf{86,4} & \texttt{vie\_sms} \textbf{0,1} \\
+ & CharCNN & 84,8 & 66,4 / 70,2 / 69,4 & 0,490 & VI crawl 45,5 & \texttt{vie\_sms} 0,6 \\
+\midrule
+Tiếng Anh & Naive Bayes & 91,8 & 96,4 / 88,4 / 89,9 & 0,765 & SmishX 77,3 & SmishX 9,5 \\
+(\texttt{en\_balanced}) & \textbf{Linear SVM} & \textbf{93,8} & 96,2 / 92,1 / 92,9 & 0,813 & SmishX \textbf{84,0} & SmishX 9,7 \\
+ & CharCNN & 92,6 & 95,4 / 91,7 / 92,4 & 0,798 & SmishX 81,0 & SmishX 9,5 \\
+\midrule
+Song ngữ & Naive Bayes & 92,3 & 95,2 / 87,7 / 89,1 & 0,749 & VI 13,6 / SmishX 77,9 & 2,3 / 11,0 \\
+(\texttt{bilingual}) & \textbf{Linear SVM} & \textbf{93,6} & 95,3 / 91,1 / 91,9 & \textbf{0,776} & VI \textbf{86,4} / SmishX \textbf{84,7} & \textbf{1,0} / \textbf{9,9} \\
+ & CharCNN & 92,9 & 91,2 / 92,2 / 92,0 & 0,745 & VI 59,1 / SmishX 84,7 & 3,2 / 13,4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Chi tiết các chỉ số của ba mô hình trên thiết lập Song ngữ (\texttt{reports/bilingual/model\_comparison.csv})}
+\label{tab:tier1_bilingual_detail}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l r c c c c c c}
+\toprule
+\textbf{Tập} & \textbf{Mô hình} & \textbf{Số mẫu} & \textbf{Acc (\%)} & \textbf{Macro-$F_1$ (\%)} & \textbf{MCC} & \textbf{Scam $F_1$ (\%)} & \textbf{Scam $F_2$ (\%)} & \textbf{Scam FPR (\%)} \\
+\midrule
+Validation & \textbf{SVM} & 3.886 & \textbf{93,08} & \textbf{86,65} & \textbf{0,872} & \textbf{94,91} & \textbf{93,65} & \textbf{4,21} \\
+ & CharCNN & 3.886 & 89,71 & 81,04 & 0,808 & 92,89 & 92,93 & 10,87 \\
+ & Naive Bayes & 3.886 & 90,79 & 83,36 & 0,832 & 93,62 & 92,34 & 6,02 \\
+\midrule
+Test & \textbf{SVM} & 3.394 & \textbf{87,74} & 78,93 & \textbf{0,776} & \textbf{93,15} & 91,90 & 6,91 \\
+ & CharCNN & 3.394 & 86,12 & 78,85 & 0,745 & 91,71 & \textbf{92,03} & 13,81 \\
+ & Naive Bayes & 3.394 & 85,77 & \textbf{79,52} & 0,749 & 91,29 & 89,09 & \textbf{6,83} \\
+\midrule
+External & \textbf{SVM} & 3.917 & \textbf{94,64} & \textbf{83,88} & \textbf{0,811} & \textbf{69,01} & \textbf{77,72} & \textbf{3,03} \\
+ & CharCNN & 3.917 & 87,49 & 73,41 & 0,672 & 55,51 & 68,70 & 5,57 \\
+ & Naive Bayes & 3.917 & 91,06 & 76,33 & 0,715 & 54,51 & 62,98 & 4,34 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Thí nghiệm bổ sung ghép SVM và CharCNN (\textit{Rerank}):} Do SVM và CharCNN sai lệch trên các tin khác nhau ở thiết lập song ngữ, nhóm đã thực nghiệm kết hợp điểm quyết định của SVM (hiệu chỉnh qua Platt scaling trên \textit{validation}) với xác suất softmax của CharCNN theo công thức $w \cdot s_{\text{SVM}} + (1 - w) \cdot s_{\text{CharCNN}} \ge t$ (\texttt{scripts/rerank\_experiment.py}) dưới ràng buộc tỷ lệ báo nhầm trên \textit{validation} không vượt quá SVM đơn. Kết quả trên thiết lập song ngữ cho thấy cặp tham số tốt nhất ($w = 0,8$, $t = 0,71$) chỉ đạt Val $F_2 = 92,1\%$, thấp hơn SVM đơn ($93,6\%$), đồng thời làm số tin thật bắt được giảm từ $19/22$ xuống $15/22$; còn phương án dùng luật hợp (OR) tuy tăng số tin bắt được lên $20/22$ (SmishX $90,8\%$) nhưng đẩy tỷ lệ báo nhầm tăng gấp 1,5 đến 4 lần.
+
+\textbf{Kết luận lựa chọn tầng 1:} Đồ án chốt \textbf{Linear SVM song ngữ} làm mô hình chính thức của tầng 1 vì bốn lý do: (1) đứng đầu tiêu chí $F_2$ lớp \texttt{scam} trên \textit{validation} ở cả ba thiết lập; (2) vượt trội rõ rệt về khả năng tổng quát trên tin thật ngoài đời và hệ số MCC; (3) cho kết quả tất định 100\% giữa môi trường GPU Colab và CPU cục bộ; và (4) triển khai gọn nhẹ, suy luận nhanh, không phụ thuộc PyTorch.
+
+% TODO: Chép ảnh artifacts/bilingual/svm/confusion_matrix_test.png vào report/Images/tier1_svm_cm_test.png rồi bỏ comment
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.68\textwidth]{Images/tier1_svm_cm_test.png}
+%     \caption{Ma trận nhầm lẫn của mô hình Linear SVM song ngữ (tầng 1) trên tập kiểm thử}
+%     \label{fig:tier1_svm_cm}
+% \end{figure}
 
 \subsection{Kết quả tầng 2 tiếng Việt}
+Dữ liệu tầng 2 tiếng Việt (\texttt{data/processed\_tier2\_vi/}) gồm $438$ tin huấn luyện ($282$ khuôn, đã bổ sung $43$ tin crawl thật đợt 1--2 không trùng khuôn với \textit{val/test}), $86$ tin kiểm định ($82$ khuôn), $84$ tin kiểm thử ($80$ khuôn) chia theo 9 lớp, và $9$ tin thật crawl đợt 3 làm tập \textit{external} ($7$ khuôn mới, $2$ khuôn đã biết).
+
 \subsubsection{Kết quả các mô hình}
+Bảng~\ref{tab:tier2_vi_summary} tổng hợp kết quả của ba mô hình theo bản chạy chính thức Colab ngày 28/11/2026 (\texttt{reports/tier2\_vi/summary.md}), và Bảng~\ref{tab:tier2_vi_perclass} trình bày chi tiết chỉ số từng lớp trên tập kiểm thử.
+
+\begin{table}[h!]
+\centering
+\caption{So sánh ba mô hình tầng 2 tiếng Việt (9 lớp, đơn vị: \%)}
+\label{tab:tier2_vi_summary}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c c c c c c c c}
+\toprule
+\textbf{Mô hình} & \textbf{CV Macro-$F_1$} & \textbf{Val Macro-$F_1$} & \textbf{Val Acc} & \textbf{Test Macro-$F_1$} & \textbf{Test Acc} & \textbf{Test mức nhóm} & \textbf{Crawl đợt 3} & \textbf{Chuỗi T1$\rightarrow$T2} \\
+\midrule
+Naive Bayes & 70,2 $\pm$ 4,5 & 73,0 & 73,3 & 72,5 & 83,3 & 70,8 & 66,7 (6/9) & 55,6 (5/9) \\
+\textbf{Linear SVM} & \textbf{79,5 $\pm$ 4,6} & \textbf{80,0} & \textbf{81,4} & \textbf{76,1} & \textbf{85,7} & \textbf{71,6} & \textbf{66,7} (6/9) & \textbf{55,6} (5/9) \\
+CharCNN & 61,9 $\pm$ 8,1 & 77,8 & 74,4 & 58,2 & 70,2 & 56,0 & 55,6 (5/9) & 44,4 (4/9) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Hiệu năng chi tiết từng lớp tầng 2 tiếng Việt trên tập kiểm thử ($n=84$, $F_1$ tính theo \%, kèm khoảng tin cậy Wilson 95\% cho Recall)}
+\label{tab:tier2_vi_perclass}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r c c c}
+\toprule
+\textbf{Lớp lừa đảo} & \textbf{$n$} & \textbf{Naive Bayes} & \textbf{Linear SVM} & \textbf{CharCNN} \\
+\midrule
+\texttt{banking\_finance} & 19 & $F_1=85,0$ $\cdot$ $17/19$ [68,6--97,1] & $F_1=\mathbf{87,2}$ $\cdot$ $17/19$ [68,6--97,1] & $F_1=80,0$ $\cdot$ $16/19$ [62,4--94,5] \\
+\texttt{gov\_utility\_services} & 14 & $F_1=80,0$ $\cdot$ $12/14$ [60,1--96,0] & $F_1=\mathbf{86,7}$ $\cdot$ $13/14$ [68,5--98,7] & $F_1=81,5$ $\cdot$ $11/14$ [52,4--92,4] \\
+\texttt{delivery\_logistics} & 4 & $F_1=85,7$ $\cdot$ $3/4$ [30,1--95,4] & $F_1=\mathbf{88,9}$ $\cdot$ $4/4$ [51,0--100,0] & $F_1=85,7$ $\cdot$ $3/4$ [30,1--95,4] \\
+\texttt{job\_task\_scam} & 8 & $F_1=93,3$ $\cdot$ $7/8$ [52,9--97,8] & $F_1=\mathbf{93,3}$ $\cdot$ $7/8$ [52,9--97,8] & $F_1=85,7$ $\cdot$ $6/8$ [40,9--92,9] \\
+\texttt{investment} & 7 & $F_1=\mathbf{92,3}$ $\cdot$ $6/7$ [48,7--97,4] & $F_1=83,3$ $\cdot$ $5/7$ [35,9--91,8] & $F_1=22,2$ $\cdot$ $1/7$ [2,6--51,3] \\
+\texttt{loan\_debt} & 4 & $F_1=40,0$ $\cdot$ $1/4$ [4,6--69,9] & $F_1=\mathbf{66,7}$ $\cdot$ $2/4$ [15,0--85,0] & $F_1=33,3$ $\cdot$ $1/4$ [4,6--69,9] \\
+\texttt{prize\_lottery} & 15 & $F_1=84,8$ $\cdot$ $14/15$ [70,2--98,8] & $F_1=\mathbf{87,5}$ $\cdot$ $14/15$ [70,2--98,8] & $F_1=71,0$ $\cdot$ $11/15$ [48,0--89,1] \\
+\texttt{social\_impersonation} & 3 & $F_1=0,0$ $\cdot$ $0/3$ [0,0--56,2] & $F_1=0,0$ $\cdot$ $0/3$ [0,0--56,2] & $F_1=0,0$ $\cdot$ $0/3$ [0,0--56,2] \\
+\texttt{other\_scam} & 10 & $F_1=\mathbf{90,9}$ $\cdot$ $10/10$ [72,2--100,0] & $F_1=\mathbf{90,9}$ $\cdot$ $10/10$ [72,2--100,0] & $F_1=64,5$ $\cdot$ $10/10$ [72,2--100,0] \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Hai thí nghiệm phụ được thực hiện để kiểm chứng hành vi trên các lớp khó (\texttt{docs/NHAT\_KY\_TANG2.md}):
+\begin{itemize}
+    \item \textbf{Thí nghiệm A2 (ẩn từng khuôn lớp \texttt{social\_impersonation}):} Khi lần lượt giấu 1 trong 10 khuôn giả danh cá nhân khỏi tập train rồi kiểm tra lại, SVM nhận diện đúng \textbf{8/10 khuôn} ($19/23$ tin). Điều này chứng minh kết quả $0/3$ trên tập test chính bắt nguồn từ đúng một khuôn đặc biệt khó (\textit{``Sếp nhờ chút... chuyển vào STK VietinBank''}), chứ không phải mô hình mất khả năng học lớp này.
+    \item \textbf{Thí nghiệm A3 (che tên ngân hàng nhận tiền \texttt{[PAYEE\_BANK]}):} Che tên ngân hàng sau cụm từ số tài khoản nhận tiền trên $62$ tin chỉ làm CV Macro-$F_1$ đổi từ $79,5\%$ sang $79,8\%$ và không đổi điểm tập test ($76,1\%$), đồng thời mâu thuẫn với quy tắc 1 hiện hành nên nhóm quyết định không áp dụng.
+\end{itemize}
 
 \subsubsection{So sánh và lựa chọn mô hình}
+Theo quy tắc chọn chốt trước (CV Macro-$F_1$ 5 lượt chia theo khuôn), \textbf{Linear SVM dẫn đầu tuyệt đối} với \textbf{79,5 $\pm$ 4,6\%}, vượt hơn $2$ độ lệch chuẩn so với Naive Bayes ($70,2 \pm 4,5\%$) và bỏ xa CharCNN ($61,9 \pm 8,1\%$). CharCNN suy giảm mạnh do tập huấn luyện tầng 2 chỉ có $438$ tin nên mạng học sâu khó tổng quát hóa và dao động rất lớn giữa các lượt CV. Linear SVM đạt độ chính xác $85,7\%$ và Macro-$F_1 = 76,1\%$ trên tập kiểm thử, vượt trội ở hầu hết các lớp như \texttt{job\_task\_scam} ($93,3\%$), \texttt{other\_scam} ($90,9\%$), \texttt{delivery\_logistics} ($88,9\%$), \texttt{prize\_lottery} ($87,5\%$) và \texttt{banking\_finance} ($87,2\%$), do đó được chốt cho mô hình cuối cùng của tầng 2 tiếng Việt (\texttt{artifacts/tier2\_vi/final/model.joblib}).
+
+% TODO: Chép ảnh artifacts/tier2_vi/svm/confusion_matrix_test.png vào report/Images/tier2_vi_svm_cm_test.png rồi bỏ comment
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.78\textwidth]{Images/tier2_vi_svm_cm_test.png}
+%     \caption{Ma trận nhầm lẫn 9 lớp của mô hình Linear SVM tầng 2 tiếng Việt trên tập kiểm thử}
+%     \label{fig:tier2_vi_svm_cm}
+% \end{figure}
 
 \subsection{Kết quả tầng 2 tiếng Anh}
+Bộ dữ liệu tầng 2 tiếng Anh (6 lớp, \texttt{reports/tier2\_en/summary.md}) gồm $10.158$ tin huấn luyện và $1.792$ tin \textit{validation} lấy từ phần phát triển của IMC25 (nhãn có nhiễu, đã sửa $751$ dòng bằng luật), chấm trên ba tập: \textbf{Gold test} ($110$ tin IMC25 rà tay), \textbf{Noisy test} ($1.773$ tin IMC25 giữ nhãn gốc để đo độ lệch do nhiễu) và \textbf{External test} ($142$ tin scam từ SmishX rà tay).
+
 \subsubsection{Kết quả các mô hình}
+Bảng~\ref{tab:tier2_en_summary} và Bảng~\ref{tab:tier2_en_perclass} tổng hợp kết quả so sánh trên tập huấn luyện, kiểm thử vàng và từng lớp của ba mô hình (bản chạy Colab ngày 30/11/2026).
+
+\begin{table}[h!]
+\centering
+\caption{So sánh ba mô hình tầng 2 tiếng Anh (6 lớp, đơn vị: \%)}
+\label{tab:tier2_en_summary}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c c c c c c c c c}
+\toprule
+\textbf{Mô hình} & \textbf{CV Macro-$F_1$} & \textbf{Val $F_1$} & \textbf{Gold $F_1$} & \textbf{Gold Acc} & \textbf{Gold nhóm} & \textbf{Noisy $F_1$} & \textbf{SmishX $F_1$} & \textbf{SmishX Acc} & \textbf{Chuỗi T1$\rightarrow$T2} \\
+\midrule
+Naive Bayes & 75,8 $\pm$ 1,7 & 72,2 & 73,8 & 79,1 & 66,9 & 77,1 & \textbf{58,8} & \textbf{78,9} & \textbf{71,1} \\
+\textbf{Linear SVM} & \textbf{82,0 $\pm$ 1,2} & \textbf{79,2} & \textbf{83,7} & \textbf{87,3} & \textbf{80,5} & \textbf{80,0} & 56,3 & 72,5 & 64,1 \\
+CharCNN & 78,0 $\pm$ 0,9 & 76,2 & 83,2 & 87,3 & 79,8 & -- & 52,3 & 65,5 & 59,2 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Hiệu năng từng lớp tầng 2 tiếng Anh trên tập Gold test ($n=110$) và SmishX ($n=142$)}
+\label{tab:tier2_en_perclass}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r c c r c c}
+\toprule
+\textbf{Lớp lừa đảo} & \textbf{$n_{\text{Gold}}$} & \textbf{NB Gold ($F_1$ / R)} & \textbf{SVM Gold ($F_1$ / R)} & \textbf{$n_{\text{SmishX}}$} & \textbf{NB SmishX ($F_1$ / R)} & \textbf{SVM SmishX ($F_1$ / R)} \\
+\midrule
+\texttt{banking\_finance} & 21 & 89,4 $\cdot$ 21/21 & \textbf{90,9} $\cdot$ 20/21 & 48 & \textbf{83,7} $\cdot$ 41/48 & 78,7 $\cdot$ 35/48 \\
+\texttt{gov\_utility\_services} & 23 & 81,6 $\cdot$ 20/23 & \textbf{86,4} $\cdot$ 19/23 & 7 & \textbf{57,1} $\cdot$ 6/7 & 54,5 $\cdot$ 6/7 \\
+\texttt{delivery\_logistics} & 19 & 95,0 $\cdot$ 19/19 & \textbf{97,4} $\cdot$ 19/19 & 43 & \textbf{89,7} $\cdot$ 39/43 & 82,2 $\cdot$ 30/43 \\
+\texttt{prize\_lottery} & 24 & 85,7 $\cdot$ 18/24 & \textbf{100,0} $\cdot$ 24/24 & 12 & 50,0 $\cdot$ 4/12 & \textbf{55,6} $\cdot$ 5/12 \\
+\texttt{social\_impersonation} & 12 & 58,8 $\cdot$ 5/12 & \textbf{73,7} $\cdot$ 7/12 & 1 & 0,0 $\cdot$ 0/1 & 0,0 $\cdot$ 0/1 \\
+\texttt{other\_scam} & 11 & 32,0 $\cdot$ 4/11 & \textbf{53,8} $\cdot$ 7/11 & 31 & \textbf{72,1} $\cdot$ 22/31 & 66,7 $\cdot$ 27/31 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \subsubsection{Đánh giá trên tập dữ liệu ngoài (SmishX)}
+Trên tập kiểm thử vàng từ cùng nguồn IMC25 ($n=110$), Linear SVM đạt kết quả rất cao với Macro-$F_1 = \mathbf{83,7\%}$ và Accuracy $\mathbf{87,3\%}$ (đạt $100\%$ ở \texttt{prize\_lottery} và $97,4\%$ ở \texttt{delivery\_logistics}), cao hơn điểm trên tập \textit{noisy test} ($80,0\%$) do nhãn gốc của IMC25 còn nhiễu. Tuy nhiên, khi đánh giá sang tập ngoài miền SmishX ($n=142$), Macro-$F_1$ của cả ba mô hình giảm mạnh (SVM đạt $56,3\%$, Naive Bayes $58,8\%$, CharCNN $52,3\%$) vì hai nguyên nhân chính:
+\begin{enumerate}
+    \item \textbf{Hiệu ứng chia đều trọng số lớp rất nhỏ:} Lớp \texttt{social\_impersonation} trong SmishX chỉ có đúng $1$ mẫu (cả ba mô hình đều đoán sai $\rightarrow F_1 = 0,0$), nhưng vẫn chiếm $1/6$ trọng số của Macro-$F_1$. Nếu loại lớp 1 mẫu này ra khỏi trung bình, SVM đạt \textbf{67,5\%} Macro-$F_1$ trên 5 lớp còn lại.
+    \item \textbf{Lệch miền phân bố văn phong:} Do toàn bộ dữ liệu huấn luyện tầng 2 tiếng Anh đến từ một nguồn duy nhất (IMC25), khi gặp văn phong SMS đặc thù của SmishX (như định dạng email-to-SMS hoặc kịch bản trúng thưởng kiểu Anh cũ), mô hình tuyến tính phân tách sắc nét trên đặc trưng IMC25 nhạy cảm hơn mô hình sinh có làm mượt Laplace như Naive Bayes.
+\end{enumerate}
 
 \subsubsection{So sánh và lựa chọn mô hình}
+Dù Naive Bayes đạt điểm cao hơn trên tập ngoài miền SmishX ($58,8\%$ so với $56,3\%$), đồ án vẫn \textbf{tuân thủ kỷ luật khoa học chốt từ trước}: chọn mô hình dựa trên CV Macro-$F_1$ 5 lượt theo khuôn. Ở tiêu chí này, \textbf{Linear SVM đạt 82,0 $\pm$ 1,2\%}, vượt trội hơn hẳn CharCNN ($78,0 \pm 0,9\%$) và Naive Bayes ($75,8 \pm 1,7\%$), đồng thời dẫn đầu trên cả \textit{validation} và \textit{gold test} ($83,7\%$). Vì vậy, Linear SVM được chọn cho tầng 2 tiếng Anh và sự sụt giảm trên SmishX được ghi nhận trung thực là hạn chế lệch miền từ nguồn dữ liệu đơn lẻ.
 
 \subsection{Đánh giá chuỗi tầng 1 và tầng 2}
+Một tin lừa đảo trong phép thử đầu--cuối (\textit{Chuỗi T1 $\rightarrow$ T2}) chỉ được tính là \textbf{đúng} khi tầng 1 bắt trúng \texttt{scam} \textbf{và} tầng 2 đoán đúng loại hình lừa đảo; nếu lọt ngay ở tầng 1 thì cả chuỗi tính là sai.
+
+\begin{itemize}
+    \item \textbf{Trên tin thật tiếng Việt đợt 3 ($n=9$, Bảng~\ref{tab:chain_crawl3}):} Tầng 1 (SVM song ngữ) bắt được \textbf{7/9 (77,8\%)}, trong khi chạy riêng tầng 2 (SVM) đoán đúng \textbf{6/9 (66,7\%)} (khuôn mới $4/7$, khuôn đã biết $2/2$). Toàn chuỗi đạt \textbf{5/9 (55,6\%)}. Đáng chú ý, trên cùng $9$ tin đợt 3, tầng 1 SVM bắt được $5/7$ tin khuôn mới và $6/7$ tin SMS, vượt xa CharCNN ($2/7$ khuôn mới) và Naive Bayes ($2/7$ khuôn mới).
+    \item \textbf{Trên tập tiếng Anh SmishX ($n=142$):} Tầng 1 (SVM song ngữ) bắt được \textbf{86,6\%} ($123/142$) tin lừa đảo SmishX; kết hợp toàn chuỗi đạt \textbf{64,1\%} với SVM tầng 2 (so với $71,1\%$ khi dùng Naive Bayes và $59,2\%$ khi dùng CharCNN).
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Kết quả chi tiết toàn chuỗi trên 9 tin lừa đảo thật tiếng Việt crawl đợt 3 (minh họa)}
+\label{tab:chain_crawl3}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l l l}
+\toprule
+\textbf{Tin nhắn crawl đợt 3 (rút gọn)} & \textbf{Nhãn chuẩn} & \textbf{Dự đoán Tầng 1} & \textbf{Dự đoán Tầng 2 (SVM)} \\
+\midrule
+CSGT \textit{``Thông báo vi phạm giao thông... Điều 19...''} & \texttt{gov\_utility} & \texttt{scam} & \textbf{\texttt{gov\_utility}} (đúng chuỗi) \\
+CSGT \textit{``Phương tiện... csgt.bocongan.web.id''} (khuôn cũ) & \texttt{gov\_utility} & \texttt{scam} & \textbf{\texttt{gov\_utility}} (đúng chuỗi) \\
+\textit{``Hóa đơn tiền điện... cúp điện trong 2 giờ''} (không link) & \texttt{gov\_utility} & \texttt{ham} (lọt) & \texttt{gov\_utility} (sai chuỗi) \\
+\textit{``Cục Thuế thông báo nợ thuế... cấm xuất cảnh''} & \texttt{gov\_utility} & \texttt{scam} & \textbf{\texttt{gov\_utility}} (đúng chuỗi) \\
+Techcombank \textit{``12.500 điểm thưởng''} (khuôn cũ) & \texttt{banking} & \texttt{scam} & \textbf{\texttt{banking}} (đúng chuỗi) \\
+\textit{``Western Union TB: (MB BANK)... biolink...''} & \texttt{banking} & \texttt{scam} & \textbf{\texttt{banking}} (đúng chuỗi) \\
+\textit{``Giao dịch nạp tiền điện tử Ibanking... Mã OTP''} & \texttt{banking} & \texttt{scam} & \texttt{prize\_lottery} (sai T2) \\
+Messenger \textit{``MoMo Pro''} -- bong bóng gói lợi nhuận & \texttt{banking} (QT1) & \texttt{ham} (lọt) & \texttt{investment} (sai chuỗi) \\
+Messenger \textit{``MoMo Pro''} -- thông báo quỹ lợi nhuận & \texttt{banking} (QT1) & \texttt{scam} & \texttt{investment} (lệch QT1) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \subsection{Phân tích lỗi}
+Phân tích lỗi thực hiện tự động bởi \texttt{scripts/error\_analysis.py} (\texttt{docs/PHAN\_TICH\_LOI.md}) trên Linear SVM song ngữ ở tầng 1 và dự đoán ngoài fold của CV 5 lượt ($524$ tin) ở tầng 2 tiếng Việt. Các phát hiện trọng tâm gồm:
+
+\begin{enumerate}
+    \item \textbf{Điểm mù ở lừa đảo giọng cá nhân và thiếu liên kết:} Gộp tập kiểm thử Tuấn và tin crawl đợt 1--2, toàn bộ $48$ tin lừa đảo bị bỏ sót chủ yếu bị đoán là \texttt{legitimate} ($44/48$). Riêng nhóm giọng cá nhân (\textit{``Mẹ ơi con cấp cứu...''}, \textit{``Sếp nhờ chút...''}) tầng 1 bắt \textbf{0/20} ($0\%$, CI 95\% $[0\text{--}27,8\%]$), do lời văn giống hệt tin người quen thật. Với nhóm giọng tổ chức, tin có liên kết đạt Recall \textbf{85,7\%} ($54/63$), cao hơn rõ rệt so với tin chỉ yêu cầu chuyển vào STK (\textbf{66,7\%}, $16/24$) hoặc gọi điện/nhắn Zalo (\textbf{71,0\%}, $22/31$).
+    \item \textbf{Kiểm chứng phản thực tế lối tắt tên miền (Quy tắc X4):} Kết quả ở Bảng~\ref{tab:counterfactual_links} cho thấy khi thêm tên miền lạ vào tin \texttt{ham} tiếng Việt, $29,9\%$ chuyển sang \texttt{scam}, nhưng thêm tên miền chính thống chỉ khiến $3,2\%$ chuyển nhãn; ngược lại, xóa hẳn đường link khỏi tin \texttt{scam} chỉ làm $11,4\%$ (VI) và $3,5\%$ (EN) mất nhãn \texttt{scam}. Điều này chứng minh mô hình thực sự đọc ngữ nghĩa nội dung kết hợp phân biệt tên miền lạ với tên miền chính thống, không học máy móc lối tắt ``có link = scam''.
+    \item \textbf{Nguyên nhân báo nhầm trên SmishX:} Tin bình thường có liên kết trên SmishX bị báo nhầm tới $65,5\%$ ($38/58$) đến từ các tin nhắn giao dịch ngân hàng/nhà mạng Ấn Độ chứa cụm \textit{``Click <URL>''}, trong khi tập train \texttt{ham} tiếng Anh chỉ có $2,6\%$ ($81/3.096$) tin chứa liên kết. Ngoài ra, tập kiểm thử IMC25 có độ tương đồng cosine TF-IDF trung bình với tập train là $0,52$ (với $15,5\%$ tin gần như đã thấy $\ge 0,8$), cao hơn SmishX ($0,36$ và chỉ $3,1\%$ $\ge 0,8$), giải thích vì sao điểm test IMC25 lạc quan hơn thực tế.
+    \item \textbf{Xác nhận ngưỡng phân vân \texttt{margin < 0,3}:} Theo Bảng~\ref{tab:margin_calibration}, khi độ chênh lệch hai điểm SVM cao nhất nhỏ hơn $0,3$, tỷ lệ đoán đúng rớt xuống chỉ còn \textbf{51,5\%} ở tầng 1 và \textbf{50,4\%} ở tầng 2 (xấp xỉ đoán may rủi), trong khi với \texttt{margin $\ge 1,0$} độ chính xác đạt $96,8\%$ (tầng 1) và $92,2\%$ (tầng 2). Do đó, ngưỡng $0,3$ được dùng trực tiếp để hiển thị cảnh báo phân vân trên giao diện demo.
+    \item \textbf{Lỗi ranh giới ở tầng 2 tiếng Việt:} Trên $524$ tin ngoài fold ($105$ ca sai, độ chính xác $80,0\%$), nhóm tin chỉ nêu tên ngân hàng nhận tiền có độ chính xác thấp hơn ($69,5\%$ so với $81,3\%$ ở phần còn lại); đặc biệt \textbf{8/12 ca lỗi tự tin nhất} ($\text{margin} \ge 1$) rơi vào mẫu \textit{``Hồ sơ vay... nộp phí vào TK + tên ngân hàng''} bị gán \texttt{banking\_finance} theo quy tắc 1 trong khi mô hình đoán hợp lý về mặt ngữ nghĩa là \texttt{loan\_debt}. Về chữ có dấu và không dấu ở tầng 2, tin không dấu đạt $84,8\%$ so với $78,3\%$ ở tin có dấu, chứng tỏ mô hình không bị suy giảm với tin nhắn tiếng Việt không dấu.
+    \item \textbf{Tính tái lập tuyệt đối:} Khi chạy lại trên Colab và so sánh với máy cục bộ, bộ mô hình SVM và Naive Bayes cho dự đoán \textbf{trùng khớp 100\%} trên toàn bộ $7.311$ tin tầng 1 và $608$ tin tầng 2; chỉ CharCNN dao động nhẹ do tính bất định của GPU.
+\end{enumerate}
+
+\begin{table}[h!]
+\centering
+\caption{Phép thử phản thực tế thay đổi liên kết trên các tin nhắn mô hình đang đoán đúng}
+\label{tab:counterfactual_links}
+\small
+\begin{tabular}{l r c}
+\toprule
+\textbf{Phép thử biến đổi liên kết} & \textbf{Số tin} & \textbf{Tỷ lệ đổi dự đoán (\%)} \\
+\midrule
+VI \texttt{scam}: xóa bỏ hoàn toàn đường link & 44 & 11,4 (hết \texttt{scam}) \\
+VI \texttt{scam}: đổi sang tên miền chính thống & 44 & 2,3 (hết \texttt{scam}) \\
+VI \texttt{ham}: thêm tên miền lạ (\texttt{.xyz}, \texttt{.top}) & 2.835 & 29,9 (thành \texttt{scam}) \\
+VI \texttt{ham}: thêm tên miền chính thống & 2.835 & 3,2 (thành \texttt{scam}) \\
+VI \texttt{ham} có sẵn link: đổi sang tên miền lạ & 128 & 19,5 (thành \texttt{scam}) \\
+EN \texttt{scam}: xóa bỏ thẻ \texttt{<URL>} & 926 & 3,5 (hết \texttt{scam}) \\
+EN \texttt{ham}: thêm thẻ \texttt{<URL>} & 1.153 & 5,4 (thành \texttt{scam}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Quan hệ giữa độ chênh lệch điểm SVM (\texttt{margin}) và độ chính xác dự đoán thực tế}
+\label{tab:margin_calibration}
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Khoảng \texttt{margin}} & \textbf{Tầng 1 (\% số tin / \% đúng)} & \textbf{Tầng 2 VI (\% số tin / \% đúng)} \\
+\midrule
+$< 0,3$ (mô hình phân vân) & 5,1\% / \textbf{51,5\%} & 25,8\% / \textbf{50,4\%} \\
+$0,3 \text{--} 0,6$ & 5,2\% / 66,6\% & 22,9\% / 81,7\% \\
+$0,6 \text{--} 1,0$ & 7,8\% / 77,8\% & 21,9\% / 96,5\% \\
+$\ge 1,0$ & 82,0\% / 96,8\% & 29,4\% / 92,2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Kết luận rút ra}
-
+Từ toàn bộ hệ thống thực nghiệm và phân tích lỗi ở Chương~4, có thể rút ra bốn kết luận cốt lõi: (1) phương pháp \textbf{Linear SVM} kết hợp TF-IDF từ ($1\text{--}2$) và ký tự ($3\text{--}5$) chiến thắng nhất quán ở cả tầng 1 song ngữ, tầng 2 tiếng Việt và tầng 2 tiếng Anh nhờ khả năng tổng quát hóa vượt trội trong không gian chiều cao thưa và suy luận gọn nhẹ trên CPU; (2) kết quả trên tập kiểm thử nội bộ không phản ánh đủ năng lực thực tế nếu thiếu bước loại rò rỉ theo khuôn tin và đối chứng trên các nguồn ngoài miền độc lập (tin crawl báo chí Việt Nam, SmishX); (3) việc bảo tồn tên miền liên kết trong khi ẩn danh các thực thể số/tiền kết hợp với lớp luật cảnh báo chuyển tiền tạo nên lá chắn bổ sung thiết thực cho người dùng cuối; và (4) ngưỡng \texttt{margin} $< 0,3$ là chỉ báo tin cậy giúp hệ thống tự nhận biết các ca phân vân để khuyến cáo kiểm tra thủ công.
