@@ -1,0 +1,444 @@
+% ============================================================
+% Slide báo cáo Đồ án tổng hợp - Hướng Trí tuệ nhân tạo (HK261)
+% Đề tài: Phân loại tin nhắn SMS lừa đảo song ngữ Việt - Anh
+% Biên dịch: pdfLaTeX (vntex + mathptmx) hoặc XeLaTeX.
+% ============================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T5]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{vntex}
+  \usepackage{mathptmx}
+\else
+  \usepackage{fontspec}
+  \setmainfont{TeX Gyre Termes}
+  \setsansfont{TeX Gyre Termes}
+\fi
+\usefonttheme{serif}
+
+\usepackage{booktabs,tabularx,array,multicol}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+
+% ---------------- Màu sắc (theo mẫu HCMUT) ----------------
+\definecolor{bkblue}{HTML}{0B3C7D}
+\definecolor{accentblue}{HTML}{2563A8}
+\definecolor{warnorange}{HTML}{A8480F}
+\definecolor{okgreen}{HTML}{1E6E55}
+\definecolor{purpleaccent}{HTML}{7340A0}
+\definecolor{softgray}{HTML}{EEF1F5}
+\definecolor{inkgray}{HTML}{4D5B70}
+
+\setbeamercolor{frametitle}{fg=bkblue}
+\setbeamercolor{structure}{fg=bkblue}
+\setbeamercolor{normal text}{fg=black}
+\setbeamertemplate{itemize items}{\color{bkblue}\textbullet}
+\setbeamertemplate{navigation symbols}{}
+
+% ---------------- Header ----------------
+\setbeamertemplate{headline}{%
+  \vskip2mm
+  \hbox to \paperwidth{\hskip4mm%
+    \raisebox{-0.5mm}{\includegraphics[height=7mm]{Images/hcmut.png}}\hskip2mm%
+    \parbox[b]{0.82\paperwidth}{\scriptsize\textbf{Trường Đại Học Bách khoa - Đại học Quốc gia TP.HCM}\\
+      \textbf{Khoa Khoa học \& Kỹ thuật Máy tính}}%
+    \hfill
+    \hskip4mm}%
+  \vskip1.2mm
+  \hbox to \paperwidth{\hskip4mm\color{inkgray}\leaders\hrule height 0.3pt\hfill\hskip4mm}%
+}
+
+% ---------------- Footer ----------------
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{\hskip4mm\color{inkgray}\leaders\hrule height 0.3pt\hfill\hskip4mm}%
+  \vskip1mm
+  \hbox to \paperwidth{\hskip4mm%
+    \tiny Báo cáo Đồ án tổng hợp - Hướng Trí tuệ nhân tạo - HK261%
+    \hfill
+    \tiny Trang \insertframenumber/\inserttotalframenumber\hskip4mm}%
+  \vskip2mm
+}
+
+\setbeamertemplate{frametitle}{%
+  \vskip1mm{\large\bfseries\insertframetitle}\par\vskip-1mm}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\badge}[2]{\colorbox{#1!15}{\scriptsize\textbf{\color{#1}#2}}}
+
+% ---------------- Hộp "Vấn đề phát hiện / Cách xử lý" ----------------
+\newcommand{\caitien}[2]{%
+  \begin{tikzpicture}
+    \node[fill=okgreen!8, draw=okgreen, line width=0.6pt, rounded corners=2pt,
+          text width=0.93\linewidth, inner sep=3pt, align=left] {%
+      \scriptsize\textbf{\color{warnorange}Vấn đề phát hiện:} #1\\[1pt]
+      \textbf{\color{okgreen}Cách xử lý:} #2};
+  \end{tikzpicture}}
+\newcommand{\caitienfull}[2]{%
+  \begin{tikzpicture}
+    \node[fill=okgreen!8, draw=okgreen, line width=0.6pt, rounded corners=2pt,
+          text width=0.97\textwidth, inner sep=3pt, align=left] {%
+      \scriptsize\textbf{\color{warnorange}Vấn đề phát hiện:} #1\\[1pt]
+      \textbf{\color{okgreen}Cách xử lý:} #2};
+  \end{tikzpicture}}
+
+\begin{document}
+
+% ============================================================
+% SLIDE 1: TRANG BÌA
+% ============================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[line width=2.5pt] ($(current page.north west)+(0.25cm,-0.25cm)$) rectangle ($(current page.south east)+(-0.25cm,0.25cm)$);
+  \draw[line width=1pt] ($(current page.north west)+(0.36cm,-0.36cm)$) rectangle ($(current page.south east)+(-0.36cm,0.36cm)$);
+\end{tikzpicture}
+\begin{center}
+{\small\textbf{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}}\\[-0.5mm]
+{\small\textbf{TRƯỜNG ĐẠI HỌC BÁCH KHOA}}\\[-0.5mm]
+{\small\textbf{KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH}}\\[1.5mm]
+\includegraphics[height=1.5cm]{Images/hcmut.png}\\[1.5mm]
+{\large\textbf{BÁO CÁO ĐỒ ÁN TỔNG HỢP}}\\[0.4mm]
+{\normalsize\textbf{HƯỚNG TRÍ TUỆ NHÂN TẠO -- HK261}}\\[1mm]
+{\large\textbf{\color{bkblue}PHÂN LOẠI TIN NHẮN SMS LỪA ĐẢO SONG NGỮ VIỆT -- ANH}}\\[0.3mm]
+{\footnotesize\textit{(Bilingual SMS Scam Classification)}}\\[1.5mm]
+{\small\textbf{GIẢNG VIÊN HƯỚNG DẪN:} Trần Huy}\\[2mm]
+{\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|c|c|l|l|}
+\hline
+\textbf{STT} & \textbf{MSSV} & \textbf{Họ và tên} & \textbf{Phụ trách chính} \\
+\hline
+1 & 2413148 & Hoàng Phạm Tiến Thành & Dữ liệu \& chống rò rỉ, pipeline 2 tầng, Tầng 2 \& phân tích lỗi \\
+\hline
+2 & 2412203 & Từ Phương Nam & Cơ sở lý thuyết, độ đo, thực nghiệm Tầng 1 \& Demo Gradio \\
+\hline
+\end{tabular}}\\[2.5mm]
+{\scriptsize TP. HỒ CHÍ MINH, THÁNG 12/2026}
+\end{center}
+\end{frame}
+
+% ============================================================
+% SLIDE 2: TÓM TẮT NỘI DUNG TRÌNH BÀY
+% ============================================================
+\begin{frame}{Tổng quan nội dung trình bày}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{0.488\textwidth}
+\begin{tikzpicture}
+  \node[fill=softgray, draw=bkblue, line width=0.8pt, rounded corners=3pt,
+        text width=0.96\linewidth, inner sep=2.5pt, align=left] {%
+    \footnotesize\textbf{\color{bkblue}1. Lý do chọn đề tài (Slide 3)}\\[0.5pt]
+    \scriptsize
+    \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\leftmargini}{10pt}
+      \item Thực trạng lừa đảo SMS (\textit{Smishing}) song ngữ Việt--Anh tinh vi.
+      \item Khắc phục hạn chế phân loại nhị phân \code{ham/spam} truyền thống.
+      \item Kiến trúc 2 tầng tự huấn luyện từ đầu (không API, không LLM).
+    \end{itemize}};
+\end{tikzpicture}
+
+\vspace{0.3mm}
+\begin{tikzpicture}
+  \node[fill=softgray, draw=accentblue, line width=0.8pt, rounded corners=3pt,
+        text width=0.96\linewidth, inner sep=2.5pt, align=left] {%
+    \footnotesize\textbf{\color{accentblue}2. Dữ liệu \& Tiền xử lý (Slide 4--5)}\\[0.5pt]
+    \scriptsize
+    \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\leftmargini}{10pt}
+      \item Tích hợp \textbf{6 nguồn} (VI + EN) \& 3 đợt crawl tin thật từ báo chí.
+      \item Rà nhãn chuẩn; khử trùng SimHash + chia \textbf{theo họ khuôn}.
+      \item Diệt lối tắt \textit{``có dấu = scam''} (24,3\% $\to$ 0,1--1\%) \& che PII giữ URL.
+    \end{itemize}};
+\end{tikzpicture}
+
+\column{0.488\textwidth}
+\begin{tikzpicture}
+  \node[fill=softgray, draw=okgreen, line width=0.8pt, rounded corners=3pt,
+        text width=0.96\linewidth, inner sep=2.5pt, align=left] {%
+    \footnotesize\textbf{\color{okgreen}3. Mô hình \& Kết quả (Slide 6--7)}\\[0.5pt]
+    \scriptsize
+    \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\leftmargini}{10pt}
+      \item Đối chiếu \textbf{Naive Bayes}, \textbf{Linear SVM} \& \textbf{CharCNN}.
+      \item Tiêu chí chốt trước: $F_2$ \code{scam} (T1) và CV Macro-$F_1$ (T2).
+      \item \textbf{Chốt Linear SVM} cả 2 tầng; loại meta-features và rerank.
+    \end{itemize}};
+\end{tikzpicture}
+
+\vspace{0.3mm}
+\begin{tikzpicture}
+  \node[fill=softgray, draw=warnorange, line width=0.8pt, rounded corners=3pt,
+        text width=0.96\linewidth, inner sep=2.5pt, align=left] {%
+    \footnotesize\textbf{\color{warnorange}4. Trình diễn hệ thống -- Demo (Slide 8)}\\[0.5pt]
+    \scriptsize
+    \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\leftmargini}{10pt}
+      \item Web Gradio ghép 4 mô hình chạy trên CPU ($\sim 0{,}15$s/tin).
+      \item Giải thích từ khóa đóng góp, cảnh báo phân vân (\code{margin < 0,3}).
+      \item Lớp cảnh báo an toàn bằng luật cho tin chuyển/mượn tiền.
+    \end{itemize}};
+\end{tikzpicture}
+\end{columns}
+
+\vspace{0.5mm}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >=Stealth,
+  stepbox/.style={draw=bkblue, fill=bkblue!8, rounded corners=2pt, inner sep=2.8pt, minimum height=0.45cm}]
+  \node[stepbox] (s1) {Lý do \& Mục tiêu};
+  \node[stepbox, right=3mm of s1] (s2) {6 Bộ dữ liệu};
+  \node[stepbox, right=3mm of s2] (s3) {Tiền xử lý \& Chống rò rỉ};
+  \node[stepbox, right=3mm of s3] (s4) {NB / SVM / CharCNN};
+  \node[stepbox, right=3mm of s4, fill=okgreen!15, draw=okgreen] (s5) {\textbf{Chốt Linear SVM}};
+  \node[stepbox, right=3mm of s5, fill=warnorange!15, draw=warnorange] (s6) {\textbf{DEMO}};
+  \draw[->, thick, bkblue] (s1) -- (s2);
+  \draw[->, thick, bkblue] (s2) -- (s3);
+  \draw[->, thick, bkblue] (s3) -- (s4);
+  \draw[->, thick, bkblue] (s4) -- (s5);
+  \draw[->, thick, bkblue] (s5) -- (s6);
+\end{tikzpicture}%
+}
+\end{frame}
+
+% ============================================================
+% SLIDE 3: LÝ DO CHỌN ĐỀ TÀI
+% ============================================================
+\begin{frame}{Lý do chọn đề tài và mục tiêu hệ thống}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\textbf{\footnotesize\color{bkblue}Thực trạng \& Thách thức đặc thù của SMS}
+\begin{itemize}\setlength{\itemsep}{0.5pt}
+  \item \textbf{Smishing gia tăng:} Giả mạo ngân hàng, công an/phạt nguội, giao vận, tuyển CTV dụ bấm link hoặc cướp OTP gây thiệt hại trực tiếp.
+  \item \textbf{Văn bản ngắn \& nhiễu:} Viết tắt, teencode, cố tình viết sai (\code{Vjettel}, \code{Techcom6ank}), lẫn lộn tiếng Việt có/không dấu và tiếng Anh.
+  \item \textbf{Ranh giới 3 lớp mong manh:}
+    \begin{itemize}\setlength{\itemsep}{0pt}
+      \item \badge{okgreen}{legitimate}: Giao dịch/OTP thật, tin \code{[QC]} hợp chuẩn NĐ 91/2020.
+      \item \badge{warnorange}{spam}: Quảng cáo rác, bẫy cước VAS.
+      \item \badge{purpleaccent}{scam}: Giả mạo chiếm đoạt tài sản/định danh.
+    \end{itemize}
+\end{itemize}
+
+\column{0.49\textwidth}
+\textbf{\footnotesize\color{bkblue}Khoảng trống \& Định hướng giải quyết}
+\begin{itemize}\setlength{\itemsep}{0.5pt}
+  \item Đa số nghiên cứu chỉ phân loại nhị phân (\code{ham/spam}), \textbf{chưa tách riêng \code{scam}} và chưa chỉ rõ \textbf{thủ đoạn lừa đảo} để khuyến nghị.
+  \item Thiếu bộ dữ liệu và pipeline \textbf{song ngữ Việt--Anh} được rà nhãn thống nhất và chống rò rỉ chặt chẽ.
+  \item \textbf{Chuẩn mực học thuật:} Tự cài đặt \& huấn luyện 100\% từ đầu (\textit{không API, không BERT/LLM pretrained, không tin do AI sinh}).
+  \item \textbf{Kiến trúc 2 tầng:} Tầng 1 phân loại \code{ham/spam/scam}; Tầng 2 phân rã 9 loại (VI) và 6 loại (EN) kèm từ khóa \& cảnh báo.
+\end{itemize}
+\end{columns}
+
+\vspace{0.5mm}
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=Stealth,
+  blk/.style={draw, rounded corners=2pt, align=center, inner sep=2.2pt, minimum height=0.46cm}]
+  \node[blk, fill=gray!10] (in) at (0,0) {\textbf{Tin nhắn} (VI/EN)};
+  \node[blk, fill=orange!12] (t1) at (3.3,0) {\textbf{Tầng 1:} ham / spam / scam};
+  \node[blk, fill=yellow!12] (lid) at (6.9,0) {\textbf{LangID:} vi / en};
+  \node[blk, fill=red!10] (t2) at (10.5,0) {\textbf{Tầng 2:} 9 loại VI / 6 loại EN};
+  \draw[->, thick] (in) -- (t1);
+  \draw[->, thick] (t1) -- node[above, font=\tiny]{scam} (lid);
+  \draw[->, thick] (lid) -- (t2);
+\end{tikzpicture}
+\end{frame}
+
+% ============================================================
+% SLIDE 4: CÁC DATASET SỬ DỤNG
+% ============================================================
+\begin{frame}{Các bộ dữ liệu sử dụng (tích hợp 6 nguồn độc lập)}
+\tiny
+\renewcommand{\arraystretch}{1.05}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{@{}l l c X@{}}
+\toprule
+\textbf{Nguồn dữ liệu} & \textbf{Tệp (\code{data/raw/})} & \textbf{Ngôn ngữ} & \textbf{Vai trò trong hệ thống} \\
+\midrule
+\textbf{SpamScam (Tuấn)} & \code{*\_spamscam\_v3.csv} & VI & Tập chính VI (2.065 ham / 285 spam / 641 scam v3); nguồn chính Tầng 2 VI. \\
+\textbf{\code{vie-spam-sms}} & \code{vie\_sms\_*\_v3.csv} & VI & 6.123 ham / 381 spam thật: 50\% \textit{dev} vào train (chữa dấu), 50\% \textit{holdout} làm external. \\
+\textbf{Crawl báo chí} & \code{vi\_crawl\_*.csv} & VI & 3 đợt duyệt tay 100\%: đợt 1--2 (44 scam) chấm T1 \& train T2; đợt 3 (9 tin) làm external. \\
+\textbf{IMC25} & \code{final\_dataset\_output.csv} & EN & Tập chính EN (chủ yếu scam, có nhãn Tầng 2); rà thêm 110 tin Gold test sạch. \\
+\textbf{SMS Phishing} & \code{Dataset\_5971.csv} & EN & 5.971 dòng bổ sung tin \code{ham} và \code{spam} EN (IMC25 chỉ có $\sim 200$ tin \code{ham}). \\
+\textbf{SmishX} & \code{dataset.csv} & EN & Tập kiểm thử ngoài miền (\textit{external}) Tầng 1 \& Tầng 2 EN (142 scam rà tay), không train. \\
+\bottomrule
+\end{tabularx}
+
+\vspace{0.8mm}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{0.51\textwidth}
+\textbf{\scriptsize Quy mô dữ liệu đã chốt (số dòng)}
+\vspace{0.2mm}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+\textbf{Thiết lập} & \textbf{Train} & \textbf{Val} & \textbf{Test} & \textbf{Ext.} \\
+\midrule
+Tầng 1 -- VI (\code{vi\_bal}) & 4.899 & 712 & 565 & 2.896 \\
+Tầng 1 -- EN (\code{en\_bal}) & 8.120 & 3.175 & 2.829 & 1.023 \\
+\textbf{Tầng 1 -- Song ngữ} & \textbf{13.018} & \textbf{3.886} & \textbf{3.394} & \textbf{3.917} \\
+Tầng 2 -- VI (9 lớp) & 438 & 86 & 84 & 9 \\
+Tầng 2 -- EN (6 lớp) & 10.158 & 1.792 & 110* & 142 \\
+\bottomrule
+\end{tabularx}
+{\tiny\color{inkgray} *Tầng 2 EN còn 1.773 tin \textit{noisy test} IMC25 đối chứng.}
+
+\column{0.47\textwidth}
+\vspace{0.4mm}
+\caitien{tập \code{social\_spam\_post} là bản dịch máy từ UCI tiếng Anh gây rò rỉ chéo ngôn ngữ; VNPhish do LLM sinh ra; thiếu tin thật tại Việt Nam.}{loại bỏ hoàn toàn \code{social\_spam\_post} và VNPhish; nhóm tự crawl báo chí 3 đợt (EasyOCR + người duyệt 100\%) và khóa chặt nguồn external.}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 5: QUÁ TRÌNH PREPROCESSING DATASET
+% ============================================================
+\begin{frame}{Quá trình tiền xử lý và kiểm soát rò rỉ dữ liệu}
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=Stealth,
+  pbox/.style={draw=bkblue, fill=bkblue!7, rounded corners=2pt, align=center, inner sep=3pt, minimum height=0.68cm}]
+  \node[pbox] (p1) {1. Làm sạch NFC\\\& Rà nhãn v3};
+  \node[pbox, right=3.5mm of p1] (p2) {2. Che PII (giữ URL)\\\& Đồng bộ thẻ EN};
+  \node[pbox, right=3.5mm of p2] (p3) {3. Gom họ khuôn tin\\(SimHash + Jaccard)};
+  \node[pbox, right=3.5mm of p3] (p4) {4. Chia theo khuôn\\\& Cân bằng lớp};
+  \draw[->, thick, bkblue] (p1) -- (p2);
+  \draw[->, thick, bkblue] (p2) -- (p3);
+  \draw[->, thick, bkblue] (p3) -- (p4);
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{0.49\textwidth}
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item \textbf{Chuẩn hóa nhãn theo cây quyết định (\code{definition.md}):}
+    Rà tay lại toàn bộ dữ liệu VI (scam tập Tuấn tăng $272 \to 641$) và rà 711 tin EN nghi sai (đổi 548 dòng, loại 36 dòng); gán \code{scam\_type} theo nguyên tắc \textit{đơn vị bị mạo danh trước}.
+  \item \textbf{Triệt tiêu rò rỉ theo khuôn tin (\code{family.py}):}
+    Kiểm toán phát hiện \textbf{80\%} scam test của Tuấn có bản cùng khuôn trong train. Dùng \textbf{SimHash 64-bit (LSH)} + \textbf{Union-Find} trên Jaccard 3-gram từ $\ge 0{,}5$, loại 199 tin trùng khuôn khỏi train $\to$ \textbf{rò rỉ giảm từ 80\% về 0\%}.
+\end{itemize}
+
+\column{0.49\textwidth}
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item \textbf{Xử lý lối tắt \textit{``có dấu = scam''} \& thẻ EN:}
+    Train thiếu tin cá nhân từng làm SVM báo nhầm \textbf{24,3\%} tin thật. Đưa nửa \textit{dev} \code{vie-spam-sms} vào train giúp giảm báo nhầm xuống \textbf{0,1\% (VI) / 1,0\% (song ngữ)}; quy đồng 5 thẻ EN (\code{<URL>, <PHONE>, <EMAIL>, <DATE\_TIME>, <NUMBER>}).
+  \item \textbf{Che PII nhưng giữ nguyên URL:}
+    Thay SĐT, STK, số tiền, ngày giờ thành \code{[NUMBER]}, \code{[MONEY]}, \code{[DATE]}, \code{[TIME]} đồng bộ khi suy luận, bảo toàn tên miền lạ (\code{.top}, \code{.xyz}).
+  \item \textbf{Cân bằng không bỏ dữ liệu thật:}
+    Dùng \code{class\_weight="balanced"} (\code{fit\_prior=False} cho NB), EN scam giới hạn 4.000 mẫu, augment +737 tin VI có kiểm soát chỉ trong train.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 6: GIỚI THIỆU CÁC MÔ HÌNH ĐƯỢC DÙNG
+% ============================================================
+\begin{frame}{Các mô hình thử nghiệm và tiêu chí lựa chọn}
+\footnotesize
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\textbf{\color{bkblue}Ba mô hình đối chiếu (tự huấn luyện 100\% từ đầu)}
+\vspace{1mm}
+\scriptsize
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{1. Multinomial Naive Bayes (\code{MultinomialNB}):}
+    Mô hình xác suất trên đặc trưng \textbf{Word TF-IDF} ($1\text{--}2$ gram, \code{sublinear\_tf=True}), đặt \code{fit\_prior=False} để chống lệch lớp ($\alpha=0{,}1$ ở Tầng 1; $\alpha=0{,}5$ ở Tầng 2).
+  \item \textbf{2. Linear SVM (\code{LinearSVC}):}
+    Tối ưu lề cực đại ($C=1{,}0$, \code{class\_weight="balanced"}) trên \code{FeatureUnion} ghép song song \textbf{Word TF-IDF ($1\text{--}2$)} + \textbf{Char-wb TF-IDF ($3\text{--}5$)} (tối đa 350.000 chiều ở Tầng 1), bắt tốt cả từ khóa ngữ nghĩa lẫn lỗi viết sai/tên miền.
+  \item \textbf{3. CharCNN (PyTorch -- Zhang et al., 2015):}
+    Từ điển 512 ký tự ($L=256$), Embedding 64 chiều, 4 nhánh \code{Conv1d} ($\{3,4,5,7\}\times 128$ kênh) + \textit{Adaptive MaxPool} + Dropout(0,35); tối ưu AdamW ($\text{lr}=10^{-3}$), dừng sớm có giai đoạn khởi động (\code{min\_epochs=5}).
+\end{itemize}
+
+\column{0.45\textwidth}
+\textbf{\color{bkblue}Thành phần định tuyến \& Quy tắc chọn}
+\vspace{1mm}
+\scriptsize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item \textbf{Nhận diện ngôn ngữ (\code{langid}):}
+    Multinomial NB trên cụm $1\text{--}3$ ký tự (xóa thẻ che số + nhân đôi bản VI không dấu) $\to$ \textbf{Test 99,50\%} (VI không dấu \textbf{97,52\%}).
+  \item \textbf{Tiêu chí Tầng 1 (chốt trước khi test):}
+    \textbf{$F_2$ lớp \code{scam} cao nhất trên Validation} (trọng số Recall gấp đôi Precision vì bỏ sót lừa đảo nguy hiểm hơn báo nhầm).
+  \item \textbf{Tiêu chí Tầng 2 (9 lớp VI / 6 lớp EN):}
+    \textbf{Macro-$F_1$ trung bình 5-fold CV theo khuôn tin} (\code{StratifiedGroupKFold}), quy tắc hòa $1\sigma$ ưu tiên mô hình đơn giản.
+  \item \textbf{An toàn \& Giải thích:}
+    Trích xuất từ đóng góp ($x_j w_{c,j}$), cảnh báo phân vân khi \code{margin < 0,3} và luật regex cảnh báo chuyển/mượn tiền.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 7: KẾT QUẢ TRAIN CÁC MÔ HÌNH -> CHỐT SVM
+% ============================================================
+\begin{frame}{Kết quả thực nghiệm và quyết định chốt Linear SVM}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\textbf{\color{bkblue}1. Tầng 1 -- So sánh trên 3 thiết lập (đơn vị: \%)}
+\vspace{0.2mm}
+\renewcommand{\arraystretch}{1.0}
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Thiết lập} & \textbf{Mô hình} & \textbf{Val $F_2$} & \textbf{Test $F_2$} & \textbf{Ext. Recall} & \textbf{Ext. FPR} \\
+\midrule
+Tiếng Việt & Naive Bayes & 79,6 & 70,2 & VI 59,1 & 1,4 \\
+(\code{vi\_bal}) & \textbf{Linear SVM} & \textbf{92,1} & \textbf{72,3} & VI \textbf{86,4} & \textbf{0,1} \\
+ & CharCNN & 84,8 & 69,4 & VI 45,5 & 0,6 \\
+\midrule
+Tiếng Anh & Naive Bayes & 91,8 & 89,9 & SmishX 77,3 & 9,5 \\
+(\code{en\_bal}) & \textbf{Linear SVM} & \textbf{93,8} & \textbf{92,9} & SmishX \textbf{84,0} & 9,7 \\
+ & CharCNN & 92,6 & 92,4 & SmishX 81,0 & 9,5 \\
+\midrule
+Song ngữ & Naive Bayes & 92,3 & 89,1 & VI 13,6 / EN 77,9 & 2,3 / 11,0 \\
+(\code{bilingual}) & \textbf{Linear SVM} & \textbf{93,65} & 91,90 & \textbf{VI 86,4 / EN 84,7} & \textbf{1,0 / 9,9} \\
+ & CharCNN & 92,93 & \textbf{92,03} & VI 59,1 / EN 84,7 & 3,2 / 13,4 \\
+\bottomrule
+\end{tabular}%
+}
+{\tiny\color{inkgray} *T1 Song ngữ trên 3 đợt SMS VI thật: SVM bắt \textbf{35/39 (90\%)}; SmishX là chuẩn EN.}
+
+\column{0.41\textwidth}
+\textbf{\color{bkblue}2. Tầng 2 -- Phân loại loại lừa đảo (\%)}
+\vspace{0.2mm}
+\renewcommand{\arraystretch}{1.0}
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Mô hình} & \textbf{CV $F_1$} & \textbf{Test $F_1$} & \textbf{Acc} \\
+\midrule
+\multicolumn{4}{l}{\textit{Tầng 2 Tiếng Việt (9 lớp, crawl đợt 3: 6/9)}} \\
+Naive Bayes & 70,2 $\pm$ 4,5 & 72,5 & 83,3 \\
+\textbf{Linear SVM} & \textbf{79,5 $\pm$ 4,6} & \textbf{76,1} & \textbf{85,7} \\
+CharCNN & 61,9 $\pm$ 8,1 & 58,2 & 70,2 \\
+\midrule
+\multicolumn{4}{l}{\textit{Tầng 2 Tiếng Anh (6 lớp, Gold test $n=110$)}} \\
+Naive Bayes & 75,8 $\pm$ 1,7 & 73,8 & 79,1 \\
+\textbf{Linear SVM} & \textbf{82,0 $\pm$ 1,2} & \textbf{83,7} & \textbf{87,3} \\
+CharCNN & 78,0 $\pm$ 0,9 & 83,2 & 87,3 \\
+\bottomrule
+\end{tabular}%
+}
+\end{columns}
+
+\caitienfull{\textit{meta-features} học lối tắt chữ số; \textit{rerank} giảm Val $F_2$ ($93{,}65 \to 92{,}1\%$), tin thật tụt ($19/22 \to 15/22$); CharCNN dao động trên GPU.}{\textbf{Chốt Linear SVM đơn ở cả 2 tầng}: thắng tiêu chí chọn (T1, T2 VI, T2 EN); tổng quát tốt nhất ra tin thật; tất định 100\%; gói 4 mô hình $\sim 18{,}4$~MB chạy CPU $\sim 0{,}15$s/tin.}
+\end{frame}
+
+% ============================================================
+% SLIDE 8: DEMO
+% ============================================================
+\begin{frame}
+\centering
+\vfill
+{\Huge\bfseries\color{bkblue} DEMO}
+\vfill
+\end{frame}
+
+% ============================================================
+% SLIDE 9: THANK YOU
+% ============================================================
+\begin{frame}
+\centering
+\vfill
+{\Huge\bfseries\color{bkblue} Thank you for listening!}\\[4mm]
+{\normalsize Nhóm sẵn sàng trả lời câu hỏi}
+\vfill
+\end{frame}
+
+\end{document}

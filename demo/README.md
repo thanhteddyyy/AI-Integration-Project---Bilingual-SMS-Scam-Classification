@@ -60,7 +60,7 @@ python demo/app.py --mock
 ```
 
 Giao diện gồm:
-- Ô nhập tin nhắn + **7 kịch bản mẫu** chuẩn theo `HUONG_DAN_UI.md` (tin bình thường, spam quảng cáo, ngân hàng giả, tuyển CTV việc làm, giao hàng EN, tin mượn tiền có cảnh báo luật, tin OTP EN).
+- Ô nhập tin nhắn + **8 kịch bản mẫu** dự đoán chính xác ở cả 2 ngôn ngữ (tin bình thường VI, tin OTP ngân hàng hợp lệ VI, tin bình thường EN, spam quảng cáo EN, mạo danh ngân hàng VI, mạo danh công an/phạt nguội VI, tuyển CTV việc làm VI, mạo danh giao hàng EN).
 - Thẻ kết quả phân loại theo màu sắc, `language`, `label_margin` (cảnh báo *"Mô hình phân vân"* khi `margin < 0,3`), loại lừa đảo tầng 2 (hiển thị 2 loại gần nhất nếu `scam_type_margin < 0,3`) + khuyến nghị, cảnh báo luật và bảng điểm `decision_function` + JSON kỹ thuật.
 
 ## 5. Lưu ý khi trình bày

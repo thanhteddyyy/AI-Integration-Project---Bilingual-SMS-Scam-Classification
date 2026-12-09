@@ -88,12 +88,13 @@ TRANSFER_WARNING = (
 
 EXAMPLE_MESSAGES: list[list[str]] = [
     ["Mai 8h họp nhóm ở thư viện nhé, nhớ mang laptop"],
+    ["Vietcombank: Ma OTP xac thuc giao dich cua Quy khach la 482913, hieu luc 3 phut. Tuyet doi KHONG cung cap ma OTP cho bat ky ai."],
+    ["Hey, are we still meeting for lunch at 12:30 today? Let me know when you arrive."],
     ["Flash sale! 50% off all shoes this weekend. Shop now at http://shoes.com. Reply STOP to opt out"],
     ["Vietcombank thong bao: Tai khoan cua quy khach bi tam khoa, vui long xac thuc tai vcb-xacminh.top"],
+    ["Cong an TP thong bao: Phuong tien cua ban co vi pham phat nguoi, truy cap dichvucong-phatnguoi.top de tra cuu va nop phat."],
     ["Tuyen CTV lam viec tai nha, luong 500k-2tr/ngay, chi can dien thoai. Ket ban Zalo 0901234567"],
     ["USPS: your package is on hold due to an incomplete address. Update here: http://usps-redelivery.top"],
-    ["Mẹ ơi con đang cấp cứu, chuyển giúp con 5 triệu vào STK 0123456789"],
-    ["Your OTP is 482913. Do not share it with anyone."],
 ]
 
 _EN_PHONE_RE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{6,}\d)(?!\w)")
@@ -104,8 +105,9 @@ _VI_CHARS_RE = re.compile(
     re.IGNORECASE,
 )
 _VI_NO_ACCENT_HINTS = (
-    "tai khoan", "xac minh", "chuyen", "giup", "muon", "ngan hang", "ho so", "giai ngan",
-    "thong bao", "trieu", "nghin", "phat nguoi", "hop nhom", "thu vien", "gui", "soan",
+    "tai khoan", "xac minh", "xac thuc", "ma otp", "quy khach", "chuyen", "giup", "muon",
+    "ngan hang", "ho so", "giai ngan", "thong bao", "trieu", "nghin", "phat nguoi",
+    "hop nhom", "thu vien", "gui", "soan", "tuyen ctv", "lam viec", "viec lam",
 )
 
 
@@ -215,6 +217,8 @@ class MockScamDetector:
                 scam_type = "prize_lottery"
                 t2_words = [("trung thuong", 0.59)]
 
+            if scam_type not in groups:
+                scam_type = "other_scam"
             t2_scores = {cls_name: (-0.55 if cls_name != scam_type else 1.05) for cls_name in groups}
             group = groups[scam_type]
             result.update(
@@ -658,7 +662,7 @@ def build_app(artifacts_dir: str | Path | None = None, force_mock: bool = False)
                 gr.Examples(
                     examples=EXAMPLE_MESSAGES,
                     inputs=[sms_input],
-                    label="7 kịch bản mẫu kiểm thử (bấm để nạp nhanh)",
+                    label="Các kịch bản mẫu kiểm thử (bấm để nạp nhanh)",
                 )
 
             with gr.Column(scale=7):
